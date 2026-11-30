@@ -1,0 +1,33 @@
+/* Tarjetas de ExtrasUi.kt y SubsUi.kt (prefijo ex-). Los colores de marca (--pasto, --prado, --ubre…) son fijos en claro y oscuro, como Vaca en Android. */
+.ex-card { display: flex; flex-direction: column; gap: 16px; width: 100%; min-width: 0; background: var(--card); border: 1px solid var(--card-border); border-radius: 32px; padding: 24px; box-shadow: var(--shadow); }
+.ex-head { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.ex-head-ico { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; }
+.ex-head-title { font-size: 18px; font-weight: 500; overflow-wrap: anywhere; }
+.ex-pill { flex-shrink: 0; padding: 8px 16px; min-height: 40px; border-radius: 999px; background: var(--chip); color: var(--ink); font-size: 14px; font-weight: 600; white-space: nowrap; transition: transform var(--press-ms, 120ms) ease; }
+.ex-pill.primary { background: var(--prado); color: var(--leche); }
+.ex-pill:active { transform: scale(0.96); }
+.ex-segs { display: flex; gap: 4px; height: 8px; width: 100%; }
+.ex-segs span { flex: 1; min-width: 0; height: 100%; border-radius: 999px; background: var(--chip); }
+.ex-flow { display: flex; flex-wrap: wrap; gap: 8px; }
+.ex-tag-chip { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; min-height: 40px; border-radius: 999px; font-size: 14px; font-weight: 500; color: var(--ink); }
+.ex-tag-chip:active { opacity: 0.7; }
+.ex-limit { display: flex; flex-direction: column; gap: 8px; width: 100%; padding: 4px 0; border-radius: 16px; text-align: left; color: inherit; }
+.ex-limit:active { opacity: 0.7; }
+.ex-limit-ico { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; flex-shrink: 0; }
+.ex-limit-bar { height: 8px; border-radius: 999px; background: var(--chip); overflow: hidden; }
+.ex-limit-bar span { display: block; height: 100%; border-radius: 999px; }
+.ex-prado-text { color: var(--prado); }
+
+/* Suscripciones */
+.ex-subs { display: block; cursor: pointer; transition: transform var(--press-ms, 120ms) ease; }
+.ex-subs:active { transform: scale(0.99); }
+.ex-stack { position: relative; height: 40px; flex-shrink: 0; }
+.ex-stack-logo { position: absolute; top: 0; width: 40px; height: 40px; border-radius: 50%; background: #fff; border: 2px solid var(--card); display: grid; place-items: center; overflow: hidden; }
+.ex-subs-next { display: flex; align-items: center; gap: 8px; margin-top: 16px; padding: 16px; border-radius: 16px; background: var(--chip); font-size: 14px; color: var(--ink); min-width: 0; }
+.ex-subs-next.urgent { background: var(--ubre-suave); color: var(--tinta); }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .ex-prado-text { color: var(--brand); }
+}
+:root[data-theme='dark'] .ex-prado-text { color: var(--brand); }
+@media (prefers-reduced-motion: reduce) { .ex-pill, .ex-subs { transition: none; } }

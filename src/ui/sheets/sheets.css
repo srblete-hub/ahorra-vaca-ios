@@ -1,0 +1,154 @@
+/* Formularios (hojas). Prefijo sh-. Regla de los 8 puntos. */
+
+.sh-form { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.sh-form > * { min-width: 0; }
+
+/* Botón principal fijo al pie de la hoja: el teclado no lo tapa y siempre se ve. */
+.sh-foot {
+  position: sticky; bottom: 0; z-index: 1;
+  margin: 0 -24px calc(-1 * (var(--safe-bottom) + 24px));
+  padding: 16px 24px calc(var(--safe-bottom) + 24px);
+  background: linear-gradient(to bottom, transparent, var(--card) 16px);
+}
+
+.sh-delete { height: 40px; padding: 0 12px; border-radius: 999px; color: var(--loss); font-weight: 600; font-size: 16px; }
+.sh-delete:active { background: var(--chip); }
+
+.sh-label { font-size: 14px; font-weight: 600; color: var(--muted); }
+.sh-text { font-size: 15px; color: var(--muted); }
+.sh-text.ink { color: var(--ink); }
+.sh-text.small { font-size: 13px; }
+.sh-strong { font-size: 16px; font-weight: 700; }
+.sh-gain { color: var(--gain); }
+.sh-loss { color: var(--loss); }
+
+/* Opciones (chips) */
+.sh-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.sh-choice {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; max-width: 100%;
+  padding: 8px 16px; border-radius: 999px; background: var(--chip); color: var(--ink);
+  font-size: 15px; font-weight: 600; text-align: left;
+}
+.sh-choice > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-choice svg { flex-shrink: 0; }
+.sh-choice.on { background: var(--brand); color: var(--on-brand); }
+.sh-choice:active { transform: scale(0.97); }
+.sh-tag { padding: 8px 12px; }
+.sh-tag.on { color: #fff; }
+
+/* Cajas */
+.sh-box { border-radius: 16px; background: var(--chip); padding: 12px 16px; }
+.sh-box.big { border-radius: 24px; padding: 16px; }
+.sh-mint { background: color-mix(in srgb, var(--gain) 14%, var(--card)); }
+.sh-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.sh-row > .grow { flex: 1; min-width: 0; }
+.sh-tap { width: 100%; text-align: left; cursor: pointer; }
+.sh-tap:active { opacity: 0.75; }
+.sh-link { align-self: flex-start; min-height: 40px; padding: 8px; margin-left: -8px; border-radius: 12px; color: var(--gain); font-weight: 600; font-size: 16px; text-align: left; }
+.sh-link.loss { color: var(--loss); }
+.sh-link:active { background: var(--chip); }
+
+.sh-switch { border-radius: 16px; background: var(--chip); padding: 4px 16px; }
+.sh-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sh-two > * { min-width: 0; }
+
+/* Fecha nativa de iOS: alineada a la izquierda y sin estilo propio. */
+.sh-date input { -webkit-appearance: none; appearance: none; text-align: left; display: block; }
+.sh-date input::-webkit-date-and-time-value { text-align: left; }
+
+/* "+ ¿Qué quieres añadir?" */
+.sh-option { display: flex; align-items: center; gap: 16px; width: 100%; padding: 16px; border-radius: 24px; background: var(--chip); text-align: left; }
+.sh-option:active { transform: scale(0.985); }
+.sh-option .t { font-size: 16px; font-weight: 700; }
+.sh-option .s { font-size: 14px; color: var(--muted); }
+
+/* Listas dentro de una hoja */
+.sh-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 0; min-height: 56px; text-align: left; border-radius: 16px; }
+.sh-item:active { opacity: 0.7; }
+.sh-item .t { font-weight: 600; font-size: 16px; }
+.sh-item .s { font-size: 14px; color: var(--muted); }
+.sh-item .ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sh-logo { width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center; overflow: hidden; }
+.sh-logo.white { background: #fff; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08); }
+.sh-logo img { width: 62%; height: 62%; object-fit: contain; border-radius: 50%; }
+
+/* Buscador redondo (cripto, acciones) */
+.sh-search { display: flex; align-items: center; gap: 8px; height: 56px; padding: 0 8px 0 16px; border-radius: 999px; background: var(--chip); border: 2px solid transparent; }
+.sh-search:focus-within { border-color: var(--brand); }
+.sh-search input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font-size: 17px; height: 100%; }
+.sh-search .icon-btn { flex-shrink: 0; }
+
+.sh-spinner { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--brand); animation: sh-spin 0.8s linear infinite; flex-shrink: 0; }
+.sh-spinner.sm { width: 16px; height: 16px; }
+@keyframes sh-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .sh-spinner { animation-duration: 2.4s; } }
+
+/* Reparto (categorías) */
+.sh-cat { border-radius: 24px; background: var(--chip); padding: 8px 8px 8px 16px; display: flex; flex-direction: column; gap: 4px; }
+.sh-cat input { border: 0; outline: none; background: transparent; font-size: 17px; font-weight: 700; min-width: 0; padding: 8px 0; }
+.sh-cat input.pct { width: 56px; text-align: right; flex-shrink: 0; }
+.sh-check { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; color: var(--ink); align-self: flex-start; }
+.sh-check svg { color: var(--muted); }
+.sh-check.on svg { color: var(--gain); }
+.sh-soft { align-self: flex-start; padding: 4px 12px; border-radius: 999px; font-size: 14px; font-weight: 700; }
+
+/* Perfil de ahorro */
+.sh-style { width: 100%; text-align: left; padding: 16px; border-radius: 16px; background: var(--chip); }
+.sh-style .t { font-size: 16px; font-weight: 600; }
+.sh-style .s { font-size: 14px; color: var(--muted); }
+.sh-style.on { background: var(--brand); color: var(--on-brand); }
+.sh-style.on .s { color: color-mix(in srgb, var(--on-brand) 80%, transparent); }
+
+/* Pegar aviso */
+.sh-textarea { display: block; width: 100%; min-height: 120px; resize: vertical; border: 2px solid transparent; outline: none; border-radius: 16px; background: var(--chip); padding: 12px 16px; font-size: 16px; line-height: 1.4; }
+.sh-textarea:focus { border-color: var(--brand); }
+.sh-raw { font-size: 13px; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.sh-search input { -webkit-appearance: none; appearance: none; }
+.sh-search input::-webkit-search-cancel-button { -webkit-appearance: none; }
+
+/* ---------- 595294f: viaje, extracto, suscripciones, búsqueda de gasto ---------- */
+.sh-ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sh-divider { height: 1px; background: var(--line); }
+.sh-event { gap: 8px; }
+.sh-option:disabled { opacity: 0.7; }
+.sh-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.sh-hero { font-size: 40px; font-weight: 800; line-height: 1.1; color: var(--ink); }
+
+/* Listas en caja gris (filas tocables, 40 px de logo) */
+.sh-list { border-radius: 24px; background: var(--chip); padding: 8px 0; display: flex; flex-direction: column; }
+.sh-line { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 56px; padding: 8px 16px; text-align: left; color: var(--ink); }
+.sh-line:active { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.sh-line > .grow { flex: 1; min-width: 0; }
+.sh-line .t { font-size: 16px; font-weight: 500; }
+.sh-line .s { font-size: 14px; color: var(--muted); }
+.sh-amt { font-size: 16px; font-weight: 600; flex-shrink: 0; white-space: nowrap; }
+
+/* Aviso verde claro con botón (saldo del extracto). Mismos colores en claro y oscuro, como Vaca.Pasto. */
+.sh-pasto { border-radius: 16px; padding: 16px; background: var(--pasto); color: var(--tinta); }
+.sh-pill-prado, .sh-pill-pasto { flex-shrink: 0; min-height: 40px; padding: 8px 16px; border-radius: 999px; font-size: 14px; font-weight: 600; }
+.sh-pill-prado { background: var(--prado); color: var(--leche); }
+.sh-pill-prado:disabled { opacity: 0.5; }
+.sh-pill-pasto { background: var(--pasto); color: var(--prado-oscuro); }
+.sh-pill-prado:active, .sh-pill-pasto:active { transform: scale(0.96); }
+
+/* Añadir suscripción con su logo */
+.sh-sub { padding: 4px 16px 4px 8px; font-weight: 400; }
+.sh-sub .bd-logo, .sh-sub .ico { flex-shrink: 0; }
+
+/* Este mes / este año / en total */
+.sh-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.sh-three .sh-box { padding: 16px 12px; min-width: 0; }
+
+/* Barras por mes */
+.sh-bars { display: flex; align-items: flex-end; gap: 8px; height: 128px; }
+.sh-bar { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.sh-bar .v { font-size: 11px; color: var(--muted); min-height: 14px; }
+.sh-bar .b { width: 100%; border-radius: 8px; background: var(--chip); }
+.sh-bar .m { font-size: 11px; color: var(--muted); padding-top: 4px; }
+.sh-bar.on .v { color: var(--prado); }
+.sh-bar.on .b { background: var(--prado); }
+
+/* MerchantLogo usa .bd-logo de budget.css, que se carga con la pestaña Gastos (lazy): copia para las hojas. */
+.sh-form .bd-logo { position: relative; border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08); display: grid; place-items: center; flex-shrink: 0; overflow: hidden; }
+.sh-form .bd-logo > .ico { position: absolute; inset: 0; }
+.sh-form .bd-logo img { border-radius: 50%; object-fit: contain; }
