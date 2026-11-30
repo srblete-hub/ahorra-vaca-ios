@@ -12,7 +12,8 @@ permissions:
 
 jobs:
   ipa:
-    runs-on: macos-latest
+    # Mac Intel: los Mac ARM gratis de GitHub van saturados y la cola caduca a los 15 min.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
