@@ -1,5 +1,6 @@
 // Almacén de la app: equivale a la base de datos Room + Prefs de Android.
-// Todo se guarda en el móvil (localStorage), nada sale del dispositivo salvo las consultas de precios y noticias.
+// Todo se guarda en el móvil: en el iPhone, en un archivo propio de la app (native/storage.ts) y además en
+// localStorage como respaldo; en la web, solo en localStorage. Nada sale del dispositivo salvo precios y noticias.
 import { useSyncExternalStore } from 'react'
 import type {
   Account, Category, CryptoHolding, Expense, Income, IncomeSource, NetWorthSnapshot, RecurringBill, Settings, Split,
@@ -21,6 +22,7 @@ import { Classifier, SPEND_TAG_INFO, spendTag, spendTagOf } from '../domain/Spen
 import type { SpendTag } from '../domain/Spend'
 import { Merchants } from '../domain/Merchants'
 import type { DetectedPayment } from '../domain/PaymentParser'
+import { NATIVE_STORAGE, nativeLoad, nativeSave } from '../native/storage'
 
 export interface DB {
   accounts: Account[]
@@ -55,16 +57,21 @@ function seed(): DB {
   }
 }
 
-function load(): DB {
+function parseDB(raw: string | null): DB | null {
+  if (!raw) return null
   try {
-    const raw = localStorage.getItem(KEY)
-    if (!raw) return seed()
     const parsed = JSON.parse(raw) as Partial<DB>
-    const base = seed()
-    return { ...base, ...parsed, settings: { ...DEFAULT_SETTINGS, ...(parsed.settings ?? {}) } }
+    if (!parsed || typeof parsed !== 'object') return null
+    return { ...seed(), ...parsed, settings: { ...DEFAULT_SETTINGS, ...(parsed.settings ?? {}) } }
   } catch {
-    return seed()
+    return null
   }
+}
+
+function load(): DB {
+  let raw: string | null = null
+  try { raw = localStorage.getItem(KEY) } catch { /* modo privado */ }
+  return parseDB(raw) ?? seed()
 }
 
 let state: DB = load()
@@ -75,11 +82,38 @@ function syncTrips(s: DB) { Trips.all = Trip.parseAll(s.settings.tripsRaw) }
 const listeners = new Set<() => void>()
 let saveTimer: number | undefined
 
+function writeNow() {
+  window.clearTimeout(saveTimer)
+  saveTimer = undefined
+  const json = JSON.stringify(state)
+  try { localStorage.setItem(KEY, json) } catch { /* sin espacio o modo privado */ }
+  void nativeSave(json)
+}
 function persist() {
   window.clearTimeout(saveTimer)
-  saveTimer = window.setTimeout(() => {
-    try { localStorage.setItem(KEY, JSON.stringify(state)) } catch { /* sin espacio o modo privado */ }
-  }, 50)
+  saveTimer = window.setTimeout(writeNow, 50)
+}
+// Al salir de la app (pasar a segundo plano) se guarda ya, sin esperar.
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && saveTimer !== undefined) writeNow() })
+}
+
+/**
+ * En el iPhone, antes de pintar la app: carga el archivo nativo. Si aún no existe (primera vez con esta versión),
+ * se crea con lo que hubiera en localStorage, así nadie pierde sus datos al actualizar.
+ */
+export async function hydrateNative(): Promise<'native' | 'migrated' | 'web'> {
+  if (!NATIVE_STORAGE) return 'web'
+  const fromFile = parseDB(await nativeLoad())
+  if (fromFile) {
+    state = fromFile
+    syncTrips(state)
+    try { localStorage.setItem(KEY, JSON.stringify(state)) } catch { /* nada */ }
+    listeners.forEach((l) => l())
+    return 'native'
+  }
+  await nativeSave(JSON.stringify(state))
+  return 'migrated'
 }
 
 export function getState(): DB { return state }

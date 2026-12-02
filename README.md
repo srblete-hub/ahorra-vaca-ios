@@ -14,6 +14,11 @@ Es la misma app hecha con React y empaquetada con Capacitor. Cada subida a `main
 Con un Apple ID gratis la app **caduca a los 7 días**: vuelve a pulsar Start en Sideloadly sin borrar la app (así no pierdes los datos).
 Máximo 3 apps así por Apple ID.
 
+## Tus datos
+Se guardan solo en tu iPhone, en un archivo de la app (entra en la copia de iCloud del móvil). Para actualizar,
+reinstala el .ipa nuevo encima con el mismo Apple ID y **sin borrar la app** ni cambiar el bundle ID en Sideloadly:
+los datos se mantienen. Borrar la app sí los borra; haz antes Ajustes → Copia de seguridad → Exportar.
+
 ## Apuntar pagos con Apple Pay
 iPhone no deja a las apps leer notificaciones. En la app: Ajustes → iPhone → **Apuntar pagos con Apple Pay** explica cómo crear la
 automatización de Atajos que abre `ahorravaca://gasto?importe=…&comercio=…&tarjeta=…` en cada pago con Wallet.
