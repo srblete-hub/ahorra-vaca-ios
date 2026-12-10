@@ -7,8 +7,9 @@ import { Icon } from '../icons'
 import { useNav, type SheetRoute } from '../nav'
 import { db, getState, toast, useDB, useSettings } from '../../data/store'
 import { today as todayDate, todayEpoch, toEpochDay } from '../../data/dates'
+import { money as formatMoney } from '../../data/format'
 import {
-  BizumParser, Classifier, Merchants, PaymentParser, PaymentRecorder, SharedReader,
+  BizumParser, Classifier, Merchants, PaymentParser, PaymentRecorder, SharedReader, YouTubeIncome,
   type Bizum, type DetectedPayment, type SharedEntry, type SpendTag,
 } from '../../domain'
 import { AccountChoices, CategoryChoices, FieldLabel, FormSheet, TagPicker, editable, useCurrencySymbol, useDefaultAccountId } from './form'
@@ -19,6 +20,8 @@ interface P<N extends SheetRoute['name']> { route: R<N>; onClose: () => void }
 type Detected =
   | { kind: 'bizum'; b: Bizum }
   | { kind: 'card'; p: DetectedPayment }
+  /** La nómina de YouTube: transferencia de Google Ireland de más de 100 € del 21 al 24 (PaymentListenerService). */
+  | { kind: 'youtube'; amount: number; raw: string }
   /** Devolución: dinero que vuelve (un ingreso, no un gasto). */
   | { kind: 'refund'; p: DetectedPayment }
   /** Otro texto (Tricount, ticket…) leído con SharedReader. */
@@ -33,6 +36,12 @@ function detect(text: string): Detected {
   const body = lines.length > 1 ? lines.slice(1).join('\n') : null
   const b = BizumParser.parse(title, body)
   if (b) return { kind: 'bizum', b }
+  // La nómina de YouTube, antes que las devoluciones y los pagos (mismo orden que en Android).
+  if (!PaymentParser.looksLikeEmail(title, body)) {
+    const full = [title, body].filter((x): x is string => x != null).join(' ')
+    const amount = PaymentParser.firstAmount(full)
+    if (amount != null && YouTubeIncome.matches(full, amount, todayDate())) return { kind: 'youtube', amount, raw: text.trim() }
+  }
   // Una devolución del banco o de la cartera: se apunta como ingreso.
   if (!PaymentParser.looksLikeEmail(title, body)) {
     const r = PaymentParser.parseRefund(title, body)
@@ -76,6 +85,10 @@ export function PastePaymentSheet({ route, onClose }: P<'pastePayment'>) {
       n = (b.incoming ? `Bizum de ${who}` : `Bizum a ${who}`) + (b.concept ? ` · ${b.concept}` : '')
       t = (b.concept ? Classifier.guess(b.concept) : null) ?? Classifier.classify(n, getState().expenses)
       a = b.amount
+    } else if (found.kind === 'youtube') {
+      n = YouTubeIncome.source(getState().incomeSources)?.name ?? 'YouTube'
+      t = 'OTHER'
+      a = found.amount
     } else if (found.kind === 'refund') {
       n = PaymentRecorder.refundNote(found.p)
       t = 'OTHER'
@@ -94,11 +107,12 @@ export function PastePaymentSheet({ route, onClose }: P<'pastePayment'>) {
     setCategoryId(Classifier.bucketFor(t, cats) ?? cats.find((c) => !c.isSavings)?.id ?? cats[0]?.id ?? 0)
   }, [found])
 
-  const raw = found ? (found.kind === 'bizum' ? found.b.raw : found.kind === 'shared' ? found.raw : found.p.raw) : ''
+  const raw = found ? (found.kind === 'bizum' ? found.b.raw : found.kind === 'shared' || found.kind === 'youtube' ? found.raw : found.p.raw) : ''
   const refund = found?.kind === 'refund'
-  const incoming = (found?.kind === 'bizum' && found.b.incoming) || (found?.kind === 'shared' && found.s.income) || refund
+  const youtube = found?.kind === 'youtube'
+  const incoming = (found?.kind === 'bizum' && found.b.incoming) || (found?.kind === 'shared' && found.s.income) || refund || youtube
   const otherCurrency = (found?.kind === 'card' || found?.kind === 'refund') && found.p.currency.toUpperCase() !== (settings.currency || 'EUR').toUpperCase() ? found.p.currency : null
-  const ignored = found != null && found.kind !== 'shared' && settings.ignoredPayments.includes(PaymentParser.signature(raw))
+  const ignored = found != null && found.kind !== 'shared' && found.kind !== 'youtube' && settings.ignoredPayments.includes(PaymentParser.signature(raw))
   const value = parseAmount(amount)
   // Mismo importe apuntado desde un aviso hace menos de 3 minutos: probablemente ya está.
   const duplicate = value != null && !incoming && expenses.some((e) => e.fromCard && Math.abs(e.amount - value) < 0.005 && Date.now() - e.createdAt < 3 * 60_000)
@@ -114,7 +128,10 @@ export function PastePaymentSheet({ route, onClose }: P<'pastePayment'>) {
     if (skip) { onClose(); return }
     const sourceApp = found.kind === 'bizum' ? 'Aviso pegado · Bizum' : found.kind === 'shared' ? 'Texto pegado' : 'Aviso pegado'
     const day = found.kind === 'shared' ? toEpochDay(found.s.day) : todayEpoch()
-    if (found.kind === 'refund') {
+    if (found.kind === 'youtube') {
+      // PaymentRecorder.recordYouTube: ingreso enlazado a la fuente de YouTube, una vez al mes.
+      toast(db.recordYouTube(value) ? 'Nómina de YouTube apuntada' : 'La nómina de YouTube de este mes ya estaba apuntada')
+    } else if (found.kind === 'refund') {
       // Como PaymentRecorder.recordRefund: ingreso "Devolución · Comercio", con el importe y la cuenta revisados.
       if (db.recordRefund({ ...found.p, amount: value }, accountId)) toast('Devolución apuntada')
     } else if (incoming) {
@@ -126,6 +143,8 @@ export function PastePaymentSheet({ route, onClose }: P<'pastePayment'>) {
         fromCard: found.kind !== 'shared', sourceApp, createdAt: Date.now(), tag, rawText: raw.slice(0, 300),
       })
       toast('Gasto apuntado')
+      // Si pasa del umbral de Ajustes, el aviso "Gasto grande" (en Android, una notificación).
+      db.checkLargeExpense(value, note.trim() || 'Pago con tarjeta', tag, (v) => formatMoney(v, settings.currency || 'EUR'))
     }
     onClose()
   }
@@ -177,11 +196,13 @@ export function PastePaymentSheet({ route, onClose }: P<'pastePayment'>) {
       {found && (
         <>
           <div className="sh-box sh-mint sh-row">
-            <Icon name={found.kind === 'bizum' ? 'swap' : found.kind === 'refund' ? 'replay' : found.kind === 'shared' ? 'receipt' : 'creditCard'} style={{ color: 'var(--gain)', flexShrink: 0 }} />
+            <Icon name={found.kind === 'bizum' ? 'swap' : found.kind === 'refund' ? 'replay' : found.kind === 'shared' ? 'receipt' : found.kind === 'youtube' ? 'payments' : 'creditCard'} style={{ color: 'var(--gain)', flexShrink: 0 }} />
             <div className="grow sh-text small ink">
               {found.kind === 'bizum'
                 ? `${found.b.incoming ? 'Bizum recibido' : 'Bizum enviado'} de ${money.fmt(found.b.amount)}${found.b.person ? (found.b.incoming ? ` de ${found.b.person}` : ` a ${found.b.person}`) : ''}`
-                : found.kind === 'refund'
+                : found.kind === 'youtube'
+                  ? `Nómina de YouTube de ${money.fmt(found.amount)}`
+                  : found.kind === 'refund'
                   ? `Devolución de ${money.fmt(found.p.amount)}${found.p.merchant ? ` de ${Merchants.clean(found.p.merchant)}` : ''}`
                   : found.kind === 'shared'
                     ? `${found.s.income ? 'Ingreso' : found.s.from === 'ticket' ? 'Ticket' : 'Gasto'} de ${money.fmt(found.s.amount)}${found.s.note ? ` · ${found.s.note}` : ''}. Revisa que esté bien y guárdalo`
@@ -199,7 +220,7 @@ export function PastePaymentSheet({ route, onClose }: P<'pastePayment'>) {
           {ignored && <div className="sh-text small sh-loss">Marcaste un aviso como este como "no era un pago". Si lo apuntas, se guardará igualmente.</div>}
           {duplicate && <div className="sh-text small sh-loss">Ya apuntaste un pago de este importe hace un momento: revisa que no esté repetido.</div>}
           <AmountField label="Importe" value={amount} onChange={setAmount} suffix={sym} />
-          {!refund && <TextField label="Descripción" value={note} onChange={setNote} />}
+          {!refund && !youtube && <TextField label="Descripción" value={note} onChange={setNote} />}
           {!incoming && (
             <>
               <FieldLabel>Tipo de gasto</FieldLabel>

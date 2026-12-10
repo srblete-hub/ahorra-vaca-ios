@@ -125,13 +125,6 @@
 .hm-move.selected { background: color-mix(in srgb, var(--pasto) 70%, transparent); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .hm-move.selected { background: color-mix(in srgb, var(--pasto) 18%, transparent); } }
 :root[data-theme='dark'] .hm-move.selected { background: color-mix(in srgb, var(--pasto) 18%, transparent); }
-.hm-merge-bar { display: flex; align-items: center; gap: 8px; margin: 0 16px 16px; padding: 16px; border-radius: 24px; background: var(--tinta); color: var(--leche); }
-.hm-merge-count { font-size: 12px; color: color-mix(in srgb, var(--leche) 70%, transparent); }
-.hm-merge-total { font-size: 20px; font-weight: 700; }
-.hm-merge-btn { flex-shrink: 0; padding: 8px 16px; min-height: 40px; border-radius: 999px; background: var(--leche); color: var(--tinta); font-size: 14px; font-weight: 600; transition: transform var(--press-ms, 120ms) ease; }
-.hm-merge-btn.go { background: var(--pasto); color: var(--prado-oscuro); }
-.hm-merge-btn:active { transform: scale(0.96); }
-
 /* Pepe: bocadillo con algo que contarte y "escribiendo…" */
 .hm-bubble-tip { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; background: var(--pasto); color: var(--tinta); }
 .hm-bubble-tip:active { opacity: 0.8; }
@@ -142,4 +135,61 @@
 .hm-typing i:nth-child(2) { animation-delay: 0.16s; }
 .hm-typing i:nth-child(3) { animation-delay: 0.32s; }
 @keyframes hm-dot { from { opacity: 0.25; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .hm-typing i { animation: none; opacity: 0.6; } .hm-move, .hm-merge-btn { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .hm-typing i { animation: none; opacity: 0.6; } .hm-move { transition: none; } }
+
+/* ---------- Arriba sobre el cielo (VacaHero.kt, Android e44e4e2) ---------- */
+/* El saludo: serif 36/40, nombre en cursiva y la foto dentro de la frase (1,05 em, radio 10, fondo pasto). */
+.hm-top .big-title { font-size: 36px; line-height: 40px; letter-spacing: -0.011em; }
+.hm-greet em { font-style: italic; }
+.hm-greet-avatar { display: inline-grid; place-items: center; width: 1.05em; height: 1.05em; border-radius: 10px; background: var(--pasto); vertical-align: -0.2em; overflow: hidden; }
+@media (max-width: 389px) { .hm-top .big-title { font-size: 32px; line-height: 36px; } }
+
+/* Racha (azul, la vaca con la cara de su salud) y leche (litros): 176 de alto, radio 32. */
+.hm-hero-cards { display: flex; gap: 12px; height: 176px; }
+.hm-streak-card, .hm-milk-card { position: relative; overflow: hidden; border-radius: 32px; min-width: 0; text-align: left; transition: transform var(--press-ms) var(--ease-enter); -webkit-tap-highlight-color: transparent; }
+.hm-streak-card:active, .hm-milk-card:active { transform: scale(0.98); }
+.hm-streak-card { flex: 1.25 1 0; background: linear-gradient(135deg, #9CC8F5, #4F8CFF, #1F4FB8); color: #fff; }
+.hm-milk-card { flex: 1 1 0; background: var(--chip); }
+.hm-streak-cow { position: absolute; left: 2.5%; bottom: -24px; width: 95% !important; }
+.hm-milk-cow { position: absolute; left: 5%; bottom: -16px; width: 90% !important; }
+.hm-streak-pill { position: absolute; top: 16px; left: 16px; display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; border-radius: 999px; background: rgba(0, 0, 0, 0.22); font-size: 16px; font-weight: 700; color: #fff; white-space: nowrap; }
+.hm-milk-pill { position: absolute; top: 12px; right: 12px; display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px 4px 4px; border-radius: 999px; background: var(--card); color: var(--ink); font-size: 14px; font-weight: 700; white-space: nowrap; }
+.hm-drop { width: 20px; height: 20px; border-radius: 50%; background: var(--heno); color: #fff; display: grid; place-items: center; flex-shrink: 0; }
+
+/* "En el banco": etiqueta en píldora, número enorme y centrado, lo de hoy centrado en verde o rojo. */
+.hm-bank-chip { align-self: center; margin: 0 auto; width: fit-content; display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: var(--chip); font-size: 14px; font-weight: 500; color: var(--ink); }
+.hm-bank-num { display: flex; justify-content: center; min-width: 0; }
+.hm-today { margin-top: 4px; text-align: center; font-size: 14px; font-weight: 600; }
+
+/* Barras de lo gastado cada día (DailySpendBars): 128 de alto, hueco 8, radio 12. */
+.hm-bars { display: flex; flex-direction: column; }
+.hm-bars-tip { align-self: center; max-width: 100%; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 16px; background: var(--bg); color: var(--ink); font-size: 14px; font-weight: 600; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.13); border: 1px solid var(--line); }
+.hm-bars-row { display: flex; gap: 8px; align-items: flex-end; height: 128px; margin-top: 12px; }
+.hm-bar { flex: 1; min-width: 0; border-radius: 12px; background: var(--pasto); transition: height 0.5s var(--ease-settle), background-color 180ms linear, transform var(--press-ms) var(--ease-enter); }
+.hm-bar.on { background: var(--data); }
+.hm-bar:active { transform: scale(0.96); }
+.hm-bars-labels { display: flex; gap: 8px; margin-top: 8px; }
+.hm-bars-labels span { flex: 1; text-align: center; font-size: 12px; color: var(--muted); }
+.hm-bars-labels span.on { color: var(--ink); font-weight: 600; }
+
+/* Movimientos nuevos por revisar (ReviewCard): pasto con el número en un círculo azul. */
+.hm-review { display: flex; align-items: center; gap: 16px; width: 100%; padding: 16px; border-radius: 24px; background: var(--pasto); color: var(--prado-oscuro); transition: transform var(--press-ms) var(--ease-enter); }
+.hm-review:active { transform: scale(0.98); }
+.hm-review-num { width: 40px; height: 40px; border-radius: 50%; background: var(--data); color: #fff; display: grid; place-items: center; font-size: 16px; font-weight: 700; flex-shrink: 0; }
+.hm-review-t { display: block; font-size: 16px; font-weight: 600; }
+.hm-review-s { display: block; font-size: 13px; opacity: 0.8; }
+
+/* Barra de la selección (MoveSelectionBar): abajo, encima de la barra de pestañas. Siempre oscura. */
+.hm-selbar { position: fixed; z-index: 40; left: 50%; transform: translateX(-50%); bottom: calc(var(--safe-bottom) + 104px); width: calc(100% - 32px - var(--safe-left) - var(--safe-right)); max-width: 528px;
+  padding: 16px; border-radius: 24px; background: #151515; color: #fff; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); animation: hm-selbar-in var(--enter-ms) var(--ease-enter) both; }
+@keyframes hm-selbar-in { from { opacity: 0; transform: translate(-50%, 16px); } to { opacity: 1; transform: translateX(-50%); } }
+.hm-selbar-acts { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.hm-selbar-acts button { padding: 8px 12px; min-height: 36px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); color: #fff; font-size: 13px; font-weight: 600; }
+.hm-selbar-acts button:active, .hm-selbar-btn:active, .hm-selbar-tags button:active { transform: scale(0.96); }
+.hm-selbar-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; padding: 8px; border-radius: 16px; background: #fff; max-height: 40vh; overflow-y: auto; }
+.hm-selbar-tags button { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 999px; background: #F2F2F5; color: #0E0E10; font-size: 13px; font-weight: 500; }
+.hm-selbar-k { font-size: 12px; color: rgba(255, 255, 255, 0.7); }
+.hm-selbar-v { font-size: 24px; font-weight: 700; line-height: 30px; }
+.hm-selbar-btn { flex-shrink: 0; padding: 12px 16px; border-radius: 999px; background: #fff; color: #151515; font-size: 14px; font-weight: 600; }
+.hm-selbar-btn.go { background: var(--data); color: #fff; }
+@media (prefers-reduced-motion: reduce) { .hm-selbar { animation: none; } .hm-bar { transition: none; } }

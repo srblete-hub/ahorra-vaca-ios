@@ -53,3 +53,74 @@ Nota: los meses cortos llevan punto ("5 nov.") igual que Android.
 - PepeBot: `PepeCtx.rnd?`, `PepeBot.greeting(name, rnd?)`, `PepeBot.tips(ctx)→string[]`, `seededRandom(seed)`.
 - store: `db.saveBill(b, payNow?)`, `db.chargeDueBills()`, `db.mergeExpenses(ids, name)`, `db.splitEvent(e)`, `db.assignRevolut(e, tag)`, `db.importStatement(rows, accountId)`, `db.exportCsv()→string`,
   `db.recordRefund(r, accountId?)`, `db.startChallenge/dropChallenge/completeChallenge`, `db.skipRoundUp/moveRoundUp`, `db.startTrip(name, budget, days)/endTrip()`, `db.moveMoney`, `db.setBillRemindDays`, `db.setNightSummary`, `db.say`; `financeDataOf(state)`.
+
+## Novedades e44e4e2 (Android 595294f → e44e4e2: racha, leche, la vaca, tienda, Tu plan, Tu futuro, herramientas de Origin, extracto)
+Todo se importa de `'../../domain'` (barrel). Uniones + `X_VALUES` + `X_INFO` como siempre; las propiedades calculadas ya vienen rellenas.
+
+**Datos (`data/models.ts`)**
+- `AccountType` + `'PROPERTY' | 'VEHICLE' | 'VALUABLES'` (bienes: "Vivienda (lo que vale)", "Coche o moto (lo que vale)", "Otros bienes (oro, arte, relojes…)"; en `ACCOUNT_TYPES`/`ACCOUNT_TYPE_ORDER`). Iconos Android: House / DirectionsCar / Diamond.
+- `Settings` nuevos (nombres de Prefs.kt; los `Set` de Kotlin son arrays): `visitsRaw: string`, `milkSpent: number`, `owned: string[]`, `style: string` ('style_pop'), `appIcon: string` ('icon_clasico'),
+  `petHealth: number` (80), `petDay: number` (0), `forecastRaw: string`, `forecastTarget: number`, `forecastRawB: string`, `hiddenIds: number[]`, `rulesRaw: string`, `reviewedAt: number` (ms; 0 = sin empezar),
+  `rolloverTags: string[]`, `largeAlert: number` (0 = no avisar), `hiddenAccounts: number[]`, `actionStates: Record<string,string>` ('done'|'doing'|'dismissed'), `fontScale: number` (1), `lessonsDone: string[]`, `noticesRaw: string`.
+  Los datos guardados antiguos cargan igual (se completan con DEFAULT_SETTINGS).
+
+**FinanceMath / Spend / Planning / CashPlan / Extras / PaymentParser**
+- `Wealth.assets` (bienes), `total = available + savings + invested + assets − debts`; `makeWealth(available, savings, invested, debts?, assets?)`; `isAsset(a)`; `isSaving` excluye bienes.
+- `HiddenAccounts.ids: Set<number>` (en FinanceMath.ts): `Wealth.of` no cuenta esas cuentas. Lo sincroniza el almacén (`syncGlobals(settings)`).
+- Reglas (en Spend.ts): `SpendRule {contains, tag: SpendTag|null, hide}`, `makeSpendRule(contains, tag, hide)`, `spendRuleMatches(r, note)`, `encodeSpendRule(r)`, `sameSpendRule(a, b)`,
+  `SpendRules.all/parse(raw)/encode(list)/match(note)/hides(e)`. **`spendTag(e)` ahora da prioridad a tus reglas.**
+- `BankPlanning.defaultMain` ignora bienes. `CashPlanner.of`: un cobro cuyo plazo de este mes ya pasó y no está apuntado ya no cuenta como "va a entrar".
+- `YouTubeIncome.matches(note, amount, date: LocalDate)` / `.source(sources) → IncomeSource|null` (Extras.ts). `PaymentParser.firstAmount(text) → number|null`.
+
+**VacaLife.ts** (racha, leche, vaca, tienda, frase)
+- `Visits.GOALS: [días, litros][]`, `Visits.parse(raw) → Set<number>`, `Visits.add(raw, today) → string`, `Visits.of(days, today) → VisitStreak {current, record, days, nextGoal|null, nextReward|null}`.
+- `Milk.PER_ACHIEVEMENT`, `Milk.wallet(challengeLitres, achievementsUnlocked, visitRecord, spent, lessonLitres?) → MilkWallet {fromChallenges, fromAchievements, fromStreaks, spent, fromLessons, earned, balance}`;
+  `milkWallet(settings, achievementsUnlocked, todayEpoch) → MilkWallet` (= milkWallet de VacaLifeUi.kt; achievementsUnlocked = `planning.achievements.filter(a => a.unlocked).length`).
+- `PetState` 'HAPPY'|'OK'|'LOW'|'WEAK'|'FAINTED' + `PET_STATE_VALUES/PET_STATE_INFO[s].label` ("Feliz", "Tranquila", "Pachucha", "Muy débil", "Desmayada").
+- `VacaPet.MAX/START/MISSED_DAY/OVER_DAY/GOOD_DAY/PER_LITRE/REVIVE_TO`, `.state(h)`, `.advance(h, lastDay, today, visits, mark) → [h, day]`, `.litresToRevive(h)`, `.litresToFull(h)`, `.feed(h, litres)`.
+  `petAllowance(planning) → number` (lo que toca al día, como HomeScreen), `petTick(settings, data, allowance, today?) → {petHealth, petDay}|null`.
+- `ShopKind` 'ICON'|'STYLE'; `ShopItem {id, kind, name, description, price, color, color2}` (colores 0xAARRGGBB; `shopColorCss(c) → "#RRGGBB"`); `Shop.DEFAULT_ICON/DEFAULT_STYLE/ITEMS/byId(id)/owns(owned, item)`.
+- `DailyPhrase.of(date) → string` (una por día, sin repetir en un año); `HomePhrases.ALL` (505 frases).
+
+**OriginTools.ts**
+- `ReviewQueue.pending(expenses, reviewedAt) → Expense[]` · `Rollover.carried(d, tag, monthly)` / `Rollover.apply(d, limits, tags) → TagLimits` · `CancelLinks.url(name) → string|null`
+- `MoneyFlows.of(d) → [ingresoMedio, MoneyFlow{label, amount, kind 0 fijos|1 día a día|2 sobra}[]]` · `Notice {at(ms), title, text}`, `Notices.parse(raw)/add(raw, n, keep=60)`
+- `Lesson {id, title, body[], question, options[], correct, litres}`, `Lessons.ALL/parseDone(raw)/litres(done)` · `WealthSplit.of(wealth) → Slice2{label, amount, kind 0 banco|1 ahorro|2 invertido|3 bienes}[]`
+- `ymKey(m) → "2026-12"` · `syncGlobals(settings)` (SpendRules.all + HiddenAccounts.ids; lo llaman el almacén y computePlanning).
+
+**ActionPlan.ts** (Tu plan)
+- `HealthCheck {title, detail, ok}`; `ActionArea` + `ACTION_AREA_VALUES/ACTION_AREA_INFO[a].label`; `ActionTarget` 'WEALTH'|'SUBSCRIPTIONS'|'LIMITS'|'INSIGHTS'|'NONE';
+  `MoneyAction {area, title, detail, yearly, target, id}` (`makeMoneyAction`); `ActionPlan {score, checks, actions, yearly, passed}`.
+- `ActionPlanner.DEFAULT_SAVINGS_RATE`, `.averageMonthlySpend(d)`, `.of(d, limits, fmt) → ActionPlan` (limits = `Budgeting.parseLimits(settings.tagLimitsRaw)`).
+- `SuggestedBudget.of(d) → SuggestedLimit{tag, usual, suggested}[]` · `CashFlowHistory.of(d, n=6) → MonthFlow{month, income, spent, left}[]`
+- `WeekRecaps.of(d) → WeekRecap{spent, previous, received, noSpendDays, topTag|null, topTagAmount, biggest|null, change|null}` / `.reminder(d, fmt) → Reminder` (clave "week-…").
+
+**Forecast.ts** (Tu futuro; Monte Carlo determinista: `KotlinRandom` replica `kotlin.random.Random(seed)` (XorWow), mismos números que Android)
+- `LifeEventKind` + `LIFE_EVENT_KIND_VALUES/LIFE_EVENT_KIND_INFO[k].{label, amountLabel, oneOff}`; `LifeEvent {kind, year, amount, years}`, `makeLifeEvent(kind, year, amount, years=0)`,
+  `LifeEvent.encode/activeIn(e, y)/parseAll(raw)/encodeAll(list)`.
+- `ForecastInput {netWorth, invested, monthlyIncome, monthlySpend, events, years?=30, target?=0}`; `ForecastResult {p10[], p50[], p90[], successProbability, years}`.
+- `Forecaster.INVEST_MEAN/INVEST_SD/SAVINGS_RATE/INFLATION`, `.nominal(euros, years)`, `.yearFlow(input, year)`, `.run(input, runs=1000, seed=7)`.
+  Entrada como en Android: `{ netWorth: p.data.wealth.total, invested: p.data.wealth.invested, monthlyIncome: p.data.monthlyIncome, monthlySpend: ActionPlanner.averageMonthlySpend(p.data), events: LifeEvent.parseAll(settings.forecastRaw), target: settings.forecastTarget }`.
+
+**Statement.ts / XlsReader.ts** (extracto)
+- `await StatementParser.parseFile(bytes, name) → StatementFile {rows, declaredAvailable|null}` (CSV, .xlsx, .xls BIFF8, tablas HTML). `StatementParser.diagnose(bytes, name) → string` (motivo para "No he podido leer el extracto").
+  `StatementParser.declaredAvailable(table)`, `await StatementParser.table(bytes)`, `StatementParser.html(text)`. `XlsReader.isXls(bytes)/read(bytes) → string[][]`.
+- `StatementMatcher.DAYS` (4), `.compare(rows, expenses, incomes, transfers, accountId?, declaredAvailable?, today?) → StatementCompare {rows, fresh, matched, lastBalance, pending, availableToday, availableDeclared, repeatedExpenses, repeatedIncomes}`,
+  `.lastBalance(rows)`, `.repeatedExpenses(expenses)`, `.repeatedIncomes(incomes)`. Los eventos cuentan pago a pago.
+
+**Pagos / avisos**
+- `BillWatch.check(...)` ahora incluye el domingo desde las 19:00 el resumen de la semana (`week-…`).
+- `PaymentRecorder.largeAlert(largeAlert, amount, note, tag, now, fmtMoney) → LimitAlert|null` ("Gasto grande: …"); `PaymentRecorder.youTubeIncome(source, incomes, amount, todayEpoch, accountId, now)`.
+
+**computePlanning**: `data` ya no lleva los gastos ocultos (`hiddenIds`) ni los que oculta una regla; `limits` lleva el arrastre (`rolloverTags`); el patrimonio no cuenta `hiddenAccounts` y suma bienes.
+
+**store (`db.*`)**
+- `toast(text, action?)`: aviso con botón opcional `{label, run}` (p. ej. "Deshacer"). `startupTasks()` apunta la visita de hoy (racha) y enlaza ingresos de Google Ireland a YouTube; al volver a la app (visible) también se apunta la visita.
+- Racha/vaca/tienda: `recordVisit(today?)`, `tickPet(data, allowance)`, `tickPetFrom(planning)` (llamar al abrir Inicio), `feedPet(litres, balance)` (revivir = `feedPet(VacaPet.litresToRevive(h), balance)`),
+  `buy(item, balance)`, `setStyle(id)`, `setAppIcon(id)` (en iPhone solo se guarda), `completeLesson(lesson)`.
+- Tu plan / futuro: `applySuggestedLimits(list)`, `setForecast(events, target)`, `setForecastB(events)`, `setActionState(id, 'done'|'doing'|'dismissed'|null)`.
+- Origin: `setHidden(expenseOrId, hidden)`, `addRule(rule)`, `removeRule(rule)`, `startReviewIfNeeded()`, `markAllReviewed()`, `bulkTag(ids, tag)`, `bulkHide(ids)`, `bulkDelete(ids)` (aviso con "Deshacer") / `undoBulkDelete()`,
+  `splitByTag(expense, [tag, amount][])`, `setRollover(tag, on)`, `setLargeAlert(v)`, `setHiddenAccount(id, hidden)`, `setFontScale(v)`.
+- Avisos: `addNotice(title, text, at?)`, `notify(title, text)` (aviso abajo + bandeja; úsalo para lo que en Android es notificación, p. ej. los de BillWatch), `clearNotices()`; `checkLargeExpense(amount, note, tag, fmtMoney)` tras apuntar un pago pegado.
+- Extracto: `openStatement(file, accountId?) → ImportReview {compare, accountId, balanceBefore}` (pone ya el saldo disponible real), `removeRepeated(expenses, incomes)`, `importStatement(rows, accountId, setBalance?)` (enlaza la nómina de YouTube),
+  `recordYouTube(amount)`.

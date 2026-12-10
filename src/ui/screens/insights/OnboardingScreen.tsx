@@ -25,7 +25,7 @@ const STEP_INFO: Record<Step, { title: string; subtitle: string }> = {
 const pct = (v: number) => `${num(v, 1)} %`
 
 const TYPE_ICON: Record<AccountType, string> = {
-  BANK: 'bank', BANK_SAVINGS: 'savings', CASH: 'wallet', HOME_SAVINGS: 'pig', WALLET: 'wallet', FUND: 'trendingUp', OTHER: 'more', DEBT: 'card',
+  BANK: 'bank', BANK_SAVINGS: 'savings', CASH: 'wallet', HOME_SAVINGS: 'pig', WALLET: 'wallet', FUND: 'trendingUp', OTHER: 'more', DEBT: 'card', PROPERTY: 'home', VEHICLE: 'car', VALUABLES: 'diamond',
 }
 
 export function OnboardingScreen({ route: _route }: { route: OverlayRoute }) {

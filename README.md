@@ -1,6 +1,6 @@
 # Ahorra, vaca — iPhone
 
-App de iPhone de [Ahorra, vaca](https://github.com/srblete-hub/ahorra-vaca), al día con el commit 595294f de Android.
+App de iPhone de [Ahorra, vaca](https://github.com/srblete-hub/ahorra-vaca), al día con el commit e44e4e2 de Android (estilo Origin, la vaca, Tu plan, Tu futuro).
 Es la misma app hecha con React y empaquetada con Capacitor. Cada subida a `main` compila en un Mac de GitHub un
 **.ipa sin firmar** y lo publica en **Releases**.
 

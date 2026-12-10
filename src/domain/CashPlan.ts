@@ -58,6 +58,9 @@ export const CashPlanner = {
     IncomeMath.forMonth(d.sources, d.incomes, m).sources.filter((sm) => sm.source.id !== salary.id && !sm.isReceived && sm.amount > 0).forEach((sm) => {
       const s = sm.source
       if (s.accountId != null && !bankIds.has(s.accountId)) return
+      // Si su plazo de este mes ya pasó y no se ha apuntado, no se cuenta como dinero que va a entrar
+      // (o entró y no está apuntado, y entonces ya está en el saldo; o no va a venir).
+      if (isBefore(atDayClamped(m, Math.max(s.dayTo, s.dayFrom)), today)) return
       const day = atDayClamped(m, s.dayFrom)
       const dt = isBefore(day, today) ? today : day
       if (isBefore(dt, payday)) {

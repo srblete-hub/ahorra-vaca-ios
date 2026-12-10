@@ -1,16 +1,17 @@
 // Port de ui/screens/MovesUi.kt: lista y calendario de movimientos, gráficas y la suma de seleccionados.
+import { tick } from '../../../native/haptics'
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
 import type { Account, Expense, Income, RecurringBill, Transfer } from '../../../data/models'
 import {
   MONTHS_SHORT, WEEKDAYS, WEEKDAYS_SHORT, capitalize, dayOfWeek, monthDays, ofEpochDay, sameMonth, thisMonth, todayEpoch, toEpochDay,
   type LocalDate, type YearMonth,
 } from '../../../data/dates'
-import { Budgeting, Classifier, Merchants, SPEND_TAG_INFO, spendTag, type Analytics, type SpendStats, type SpendTag } from '../../../domain'
+import { Budgeting, Classifier, Merchants, SPEND_TAG_INFO, SPEND_TAG_VALUES, SpendRules, spendTag, type Analytics, type SpendStats, type SpendTag } from '../../../domain'
 import type { SheetRoute } from '../../nav'
 import { createPortal } from 'react-dom'
 import { Button, Donut, ProgressLine, TextField, useMoney } from '../../components'
 import { Icon } from '../../icons'
-import { AutoFit, MerchantLogo, TAG_COLOR, TagCircle, dayShort, dayShortDot, dayTitle, hhmm, pct0 } from './spend'
+import { AutoFit, MerchantLogo, TAG_COLOR, TAG_ICON, TagCircle, dayShort, dayShortDot, dayTitle, hhmm, pct0 } from './spend'
 
 export type MoveKind = 'EXPENSE' | 'INCOME' | 'TRANSFER'
 
@@ -28,9 +29,11 @@ export interface MoveItem {
   edit: SheetRoute
   /** Texto original del gasto, para buscar el logo del comercio. */
   note: string
+  /** Gasto oculto de tus números (a mano o por una regla): se ve en la lista pero no suma. */
+  hidden?: boolean
 }
 
-export function buildMoves(month: YearMonth, expenses: Expense[], incomes: Income[], transfers: Transfer[], accounts: Account[], bills: RecurringBill[]): MoveItem[] {
+export function buildMoves(month: YearMonth, expenses: Expense[], incomes: Income[], transfers: Transfer[], accounts: Account[], bills: RecurringBill[], hiddenIds: ReadonlySet<number> = new Set()): MoveItem[] {
   const acc = (id: number | null | undefined) => accounts.find((a) => a.id === id)?.name
   const inM = (d: number) => sameMonth({ year: ofEpochDay(d).year, month: ofEpochDay(d).month }, month)
   const e = expenses.filter((x) => inM(x.epochDay)).map((x): MoveItem => {
@@ -40,6 +43,7 @@ export function buildMoves(month: YearMonth, expenses: Expense[], incomes: Incom
       key: `e${x.id}`, epochDay: x.epochDay, title: Merchants.clean(x.note) || label,
       subtitle: [label, acc(x.accountId)].filter(Boolean).join(' · '), amount: -x.amount, kind: 'EXPENSE', tag: t,
       fixed: Budgeting.isFixed(x, bills), createdAt: x.createdAt, edit: { name: 'expense', expense: x }, note: x.note,
+      hidden: hiddenIds.has(x.id) || SpendRules.hides(x),
     }
   })
   const i = incomes.filter((x) => inM(x.epochDay)).map((x): MoveItem => ({
@@ -83,7 +87,7 @@ function usePress(onTap: () => void, onLong: () => void) {
       long.current = false
       start.current = [e.clientX, e.clientY]
       cancel()
-      timer.current = window.setTimeout(() => { long.current = true; try { navigator.vibrate?.(15) } catch { /* nada */ } onLong() }, 500)
+      timer.current = window.setTimeout(() => { long.current = true; tick(true); onLong() }, 500)
     },
     onPointerMove: (e: PointerEvent) => {
       if (start.current && Math.hypot(e.clientX - start.current[0], e.clientY - start.current[1]) > 10) cancel()
@@ -112,10 +116,10 @@ function MoveRow({ m, sel, onEdit }: { m: MoveItem; sel: Selection; onEdit: (r: 
         : <MoveIcon m={m} />}
       <div className="grow">
         <div className="bd-move-t ellipsis">{m.title}</div>
-        <div className="tiny muted ellipsis">{dayShort(ofEpochDay(m.epochDay))} · {m.subtitle}{m.fixed ? ' · fijo' : ''}</div>
+        <div className="tiny muted ellipsis">{dayShort(ofEpochDay(m.epochDay))} · {m.subtitle}{m.fixed ? ' · fijo' : ''}{m.hidden ? ' · oculto' : ''}</div>
       </div>
       <div className="right" style={{ flexShrink: 0 }}>
-        <div className="num bd-move-a" style={{ color: m.kind === 'INCOME' ? 'var(--gain)' : m.kind === 'TRANSFER' ? 'var(--muted)' : 'var(--ink)' }}>{amount}</div>
+        <div className={`num bd-move-a${m.hidden ? ' bd-hidden' : ''}`} style={{ color: m.kind === 'INCOME' ? 'var(--gain)' : m.kind === 'TRANSFER' || m.hidden ? 'var(--muted)' : 'var(--ink)' }}>{amount}</div>
         {m.createdAt > 0 && <div className="tiny muted num">{hhmm(m.createdAt)}</div>}
       </div>
     </div>
@@ -175,7 +179,7 @@ export function MovesSection(p: {
       <>
         <div className="bd-tiles">
           <Tile label="Ingresado" value={money.fmt(moves.filter((m) => m.kind === 'INCOME').reduce((a, m) => a + m.amount, 0))} color="var(--gain)" />
-          <Tile label="Gastado" value={money.fmt(moves.filter((m) => m.kind === 'EXPENSE' && !m.fixed).reduce((a, m) => a - m.amount, 0))} color="var(--loss)" />
+          <Tile label="Gastado" value={money.fmt(moves.filter((m) => m.kind === 'EXPENSE' && !m.fixed && !m.hidden).reduce((a, m) => a - m.amount, 0))} color="var(--loss)" />
           <Tile label="Por pagar" value={money.fmt(p.pending)} color="var(--ink)" dark />
         </div>
         <div className="bd-cal">
@@ -185,7 +189,7 @@ export function MovesSection(p: {
               if (idx < 1 || idx > len) return <div key={'x' + i} />
               const ep = toEpochDay({ year: month.year, month: month.month, day: idx })
               const items = byDay.get(ep) ?? []
-              const spent = items.filter((m) => m.kind === 'EXPENSE' && !m.fixed).reduce((a, m) => a - m.amount, 0)
+              const spent = items.filter((m) => m.kind === 'EXPENSE' && !m.fixed && !m.hidden).reduce((a, m) => a - m.amount, 0)
               const income = items.filter((m) => m.kind === 'INCOME').reduce((a, m) => a + m.amount, 0)
               const isToday = ep === today
               const waiting = p.expected.get(ep)
@@ -305,7 +309,7 @@ function AnalyticsHeader({ a }: { a: Analytics }) {
         <div className="bd-bars" style={{ height: 184 }}>
           {a.bars.map((b, i) => (
             <div key={i} className="bd-bar-col">
-              <div className="bd-bar" style={{ height: Math.max(4, 152 * b.value / max), background: b.current ? 'var(--prado)' : 'var(--chip)' }} />
+              <div className="bd-bar" style={{ height: Math.max(4, 152 * b.value / max), background: b.current ? 'var(--gain)' : 'var(--chip)' }} />
               <span className="tiny" style={{ marginTop: 8, color: b.current ? 'var(--ink)' : 'var(--muted)', fontWeight: b.current ? 600 : 400 }}>{b.label}</span>
             </div>
           ))}
@@ -401,10 +405,18 @@ export function StatsSection({ stats, period, onPeriod, onTag, onEdit }: { stats
   )
 }
 
-/** Barra con la suma de los movimientos seleccionados (gastos, ingresos y el neto). */
-export function MoveSelectionBar({ picked, onDone, onMerge }: { picked: MoveItem[]; onDone: () => void; onMerge?: (ids: number[], name: string) => void }) {
+/**
+ * Barra con la suma de los movimientos seleccionados (gastos, ingresos y el neto). Encima, editar en bloque
+ * (como en Origin): categoría, ocultar o borrar los gastos elegidos.
+ */
+export function MoveSelectionBar({ picked, onDone, onMerge, onBulkTag, onBulkHide, onBulkDelete }: {
+  picked: MoveItem[]; onDone: () => void; onMerge?: (ids: number[], name: string) => void
+  onBulkTag?: (ids: number[], tag: SpendTag) => void; onBulkHide?: (ids: number[]) => void; onBulkDelete?: (ids: number[]) => void
+}) {
   const money = useMoney()
   const [naming, setNaming] = useState(false)
+  const [pickingTag, setPickingTag] = useState(false)
+  useEffect(() => { if (picked.length === 0) setPickingTag(false) }, [picked.length])
   if (picked.length === 0) return null
   const expenses = picked.filter((m) => m.kind === 'EXPENSE')
   const expenseIds = expenses.map((m) => Number(m.key.slice(1))).filter((n) => Number.isFinite(n))
@@ -417,17 +429,37 @@ export function MoveSelectionBar({ picked, onDone, onMerge }: { picked: MoveItem
     inc > 0 ? `Ingresos +${money.fmt(inc)}` : null,
     transfers > 0 ? `${transfers} ${transfers === 1 ? 'traspaso' : 'traspasos'} (no suma)` : null,
   ].filter(Boolean).join(' · ')
+  const bulk = expenseIds.length > 0 && (onBulkTag != null || onBulkHide != null || onBulkDelete != null)
   return (
     <>
       <div className="bd-selbar" role="status" aria-live="polite">
-        <div className="grow" style={{ minWidth: 0 }}>
-          <div className="tiny" style={{ opacity: 0.7 }}>{picked.length} {picked.length === 1 ? 'movimiento' : 'movimientos'}</div>
-          <div className="num" style={{ fontSize: 24, fontWeight: 800, color: net >= 0 ? '#4ADE80' : '#fff' }}>{(net >= 0 ? '+' : '−') + money.fmt(Math.abs(net))}</div>
-          <div className="tiny" style={{ opacity: 0.7 }}>{parts}</div>
+        {bulk && (
+          <div className="bd-selbar-acts">
+            {onBulkTag && <button type="button" className={pickingTag ? 'on' : ''} aria-expanded={pickingTag} onClick={() => setPickingTag(!pickingTag)}>Categoría</button>}
+            {onBulkHide && <button type="button" onClick={() => { onBulkHide(expenseIds); onDone() }}>Ocultar</button>}
+            {onBulkDelete && <button type="button" onClick={() => { onBulkDelete(expenseIds); onDone() }}>Borrar</button>}
+          </div>
+        )}
+        {bulk && pickingTag && onBulkTag && (
+          <div className="bd-selbar-tags" role="listbox" aria-label="Categoría">
+            {SPEND_TAG_VALUES.map((t) => (
+              <button key={t} type="button" role="option" aria-selected={false} onClick={() => { onBulkTag(expenseIds, t); setPickingTag(false); onDone() }}>
+                <Icon name={TAG_ICON[t]} size={16} style={{ color: TAG_COLOR[t] }} />
+                <span>{SPEND_TAG_INFO[t].label}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="row" style={{ gap: 8 }}>
+          <div className="grow" style={{ minWidth: 0 }}>
+            <div className="tiny" style={{ opacity: 0.7 }}>{picked.length} {picked.length === 1 ? 'movimiento' : 'movimientos'}</div>
+            <div className="num" style={{ fontSize: 24, fontWeight: 700, color: net >= 0 ? '#4ADE80' : '#fff' }}>{(net >= 0 ? '+' : '−') + money.fmt(Math.abs(net))}</div>
+            <div className="tiny" style={{ opacity: 0.7 }}>{parts}</div>
+          </div>
+          {/* Juntar en un evento: la entrada, las palomitas y la bebida del cine, en un solo "Cine jueves". */}
+          {onMerge && expenseIds.length >= 2 && <button type="button" className="bd-selbar-btn merge" onClick={() => setNaming(true)}>Juntar</button>}
+          <button type="button" className="bd-selbar-btn" onClick={onDone}>Listo</button>
         </div>
-        {/* Juntar en un evento: la entrada, las palomitas y la bebida del cine, en un solo "Cine jueves". */}
-        {onMerge && expenseIds.length >= 2 && <button className="bd-selbar-btn merge" onClick={() => setNaming(true)}>Juntar</button>}
-        <button className="bd-selbar-btn" onClick={onDone}>Listo</button>
       </div>
       {naming && onMerge && (
         <MergeDialog items={expenses} onDismiss={() => setNaming(false)} onSave={(name) => { onMerge(expenseIds, name); setNaming(false); onDone() }} />

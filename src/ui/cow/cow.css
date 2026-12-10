@@ -1,0 +1,49 @@
+/* La vaca (VacaHero.kt / VacaBody.kt): respira, parpadea, mueve la cola y rumia. Clases con prefijo cow-.
+   Las transformaciones van en unidades del lienzo (transform-box: view-box) para usar los mismos pivotes que Compose. */
+.cow { -webkit-user-select: none; user-select: none; pointer-events: none; }
+.cow-head-breathe, .cow-body-breathe, .cow-tail, .cow-chew, .cow-mouth { transform-box: view-box; }
+
+/* ---- Cabeza (100 × 100): respira 2,6 s ida y vuelta (FastOutSlowIn): baja 1,2 y se estira un 2 % desde (50, 92) ---- */
+.cow-head-breathe { transform-origin: 50px 92px; animation: cow-head-breathe 2.6s cubic-bezier(0.4, 0, 0.2, 1) infinite alternate; }
+@keyframes cow-head-breathe {
+  from { transform: translateY(1.2px) scale(1, 1); }
+  to { transform: translateY(0) scale(1, 1.02); }
+}
+/* Parpadeo cada 4,2 s: abierto hasta 3,9 s, casi cerrado (10 %) a 4,02 s y abierto a 4,2 s. */
+.cow-blink { transform-box: fill-box; transform-origin: center; animation: cow-blink 4.2s linear infinite; }
+.cow-blink-dot { animation: cow-blink-dot 4.2s linear infinite; }
+@keyframes cow-blink { 0%, 92.86% { transform: scaleY(1); } 95.71% { transform: scaleY(0.1); } 100% { transform: scaleY(1); } }
+@keyframes cow-blink-dot { 0%, 92.86% { opacity: 1; } 93.5%, 98.5% { opacity: 0; } 100% { opacity: 1; } }
+
+/* ---- Cuerpo entero (200 × 140) ---- */
+/* Respira 2,8 s: el barril se estira un 1,8 % desde (95, 96). */
+.cow-body-breathe { transform-origin: 95px 96px; animation: cow-body-breathe 2.8s cubic-bezier(0.4, 0, 0.2, 1) infinite alternate; }
+@keyframes cow-body-breathe { from { transform: scale(1, 1); } to { transform: scale(1, 1.018); } }
+/* Cola: vaivén senoidal de 2,2 s desde su arranque (42, 52). */
+.cow-tail { transform-origin: 42px 52px; animation: cow-tail 2.2s ease-in-out infinite; }
+@keyframes cow-tail {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(calc(-1 * var(--cow-tail, 11.8deg))); }
+  75% { transform: rotate(var(--cow-tail, 11.8deg)); }
+}
+/* Rumia 0,7 s ida y vuelta: la cabeza baja un pelo desde (146, 52) y el hocico se abre. */
+.cow-chew { transform-origin: 146px 52px; animation: cow-chew 0.7s cubic-bezier(0.4, 0, 0.2, 1) infinite alternate; }
+@keyframes cow-chew { from { transform: rotate(0deg); } to { transform: rotate(var(--cow-chew, 1.5deg)); } }
+.cow-jaw { transform-box: fill-box; transform-origin: center top; animation: cow-jaw 0.7s cubic-bezier(0.4, 0, 0.2, 1) infinite alternate; }
+@keyframes cow-jaw { from { transform: none; } to { transform: translateY(0.36px) scaleY(1.07); } }
+.cow-mouth { animation: cow-mouth 0.7s cubic-bezier(0.4, 0, 0.2, 1) infinite alternate; }
+@keyframes cow-mouth { from { transform: none; } to { transform: translateY(1.2px); } }
+.cow-lying .cow-chew, .cow-lying .cow-jaw, .cow-lying .cow-mouth { animation: none; }
+/* Parpadeo cada 4,6 s (abierto hasta 4,3 s, cerrado a 4,42 s). La pupila no baja del 30 %. */
+.cow-blink-b { transform-box: fill-box; transform-origin: center; animation: cow-blink-b 4.6s linear infinite; }
+.cow-blink-p { transform-box: fill-box; transform-origin: center; animation: cow-blink-p 4.6s linear infinite; }
+.cow-blink-dot-b { animation: cow-blink-dot-b 4.6s linear infinite; }
+@keyframes cow-blink-b { 0%, 93.48% { transform: scaleY(1); } 96.09% { transform: scaleY(0.1); } 100% { transform: scaleY(1); } }
+@keyframes cow-blink-p { 0%, 93.48% { transform: scale(1); } 96.09% { transform: scale(0.3); } 100% { transform: scale(1); } }
+@keyframes cow-blink-dot-b { 0%, 94.2% { opacity: 1; } 94.5%, 98% { opacity: 0; } 100% { opacity: 1; } }
+
+/* Quieta: con `still` o con "Reducir movimiento". */
+.cow-still *, .cow-still { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .cow, .cow * { animation: none !important; }
+}

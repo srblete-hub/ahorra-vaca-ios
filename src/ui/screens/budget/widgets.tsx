@@ -46,6 +46,7 @@ export function Legend({ text, color }: { text: string; color: string }) {
 /** Qué % de lo que tienes para gastar va a cada cosa, en euros al mes y a la semana. */
 export function BudgetWheelCard({ b, onProfile, onEditTag }: { b: SpendingBudget; onProfile?: () => void; onEditTag: (t: SpendTag) => void }) {
   const money = useMoney()
+  const rollover = useSettings().rolloverTags
   const items = b.items.filter((it) => it.monthly >= 1 || it.spent > 0)
   return (
     <div className="bd-card">
@@ -75,6 +76,7 @@ export function BudgetWheelCard({ b, onProfile, onEditTag }: { b: SpendingBudget
                 <div className="grow">
                   <div style={{ fontWeight: 500 }}>{SPEND_TAG_INFO[t.tag].label}</div>
                   <div className="small muted">{money.fmt(t.monthly)}/mes · {money.fmt(t.weekly)}/semana{t.fixedByYou ? ' · fijado por ti' : ''}</div>
+                  {(rollover ?? []).includes(t.tag) && <div className="bd-carry"><Icon name="repeat" size={12} />Arrastra al mes siguiente</div>}
                 </div>
                 <span className="num" style={{ fontSize: 20, fontWeight: 600, color: c }}>{Math.trunc(t.pct)} %</span>
               </div>

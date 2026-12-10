@@ -6,7 +6,7 @@ import {
   sumOf, withDayOfMonth, ymEq, ymLen, ymMinus, ymOfDate, ymOfDay,
 } from './kt'
 import { plusMonths } from '../data/dates'
-import { IncomeMath, isDebt, isSaving } from './FinanceMath'
+import { IncomeMath, isAsset, isDebt, isSaving } from './FinanceMath'
 import type { Wealth } from './FinanceMath'
 import type { FinanceData } from './Insights'
 import { Budgeting } from './Budget'
@@ -239,9 +239,9 @@ export function makeBankPlan(i: BankPlanInput): BankPlan {
 export const BankPlanning = {
   /** Cuenta principal por defecto: la de los pagos con tarjeta, o la cuenta bancaria con más saldo. */
   defaultMain(accounts: Account[], cardAccountId: number): Account | null {
-    return accounts.find((a) => a.id === cardAccountId && !isSaving(a) && !isDebt(a))
+    return accounts.find((a) => a.id === cardAccountId && !isSaving(a) && !isDebt(a) && !isAsset(a))
       ?? maxBy(accounts.filter((a) => a.type === 'BANK' && !isSaving(a)), (a) => a.balance)
-      ?? maxBy(accounts.filter((a) => !isSaving(a) && !isDebt(a)), (a) => a.balance)
+      ?? maxBy(accounts.filter((a) => !isSaving(a) && !isDebt(a) && !isAsset(a)), (a) => a.balance)
       ?? null
   },
 

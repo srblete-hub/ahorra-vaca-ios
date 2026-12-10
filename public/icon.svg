@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
-<rect width="108" height="108" fill="#2E6B3F"/>
+<rect width="108" height="108" fill="#0B2E1D"/>
 <g transform="translate(54 54) scale(1.25) translate(-54 -52)">
 <path fill="#F2E3C6" d="M39,31 C33,27 32,21 34,17 C37,22 41,25 45,27 Z"/>
 <path fill="#F2E3C6" d="M69,31 C75,27 76,21 74,17 C71,22 67,25 63,27 Z"/>
@@ -16,7 +16,7 @@
 <ellipse fill="#C9667C" cx="48" cy="59" rx="2" ry="2.6"/>
 <ellipse fill="#C9667C" cx="60" cy="59" rx="2" ry="2.6"/>
 <circle fill="#0B2E1D" cx="70.5" cy="73" r="12.5"/>
-<circle fill="#E9B949" cx="70.5" cy="73" r="10"/>
+<circle fill="#3DDC97" cx="70.5" cy="73" r="10"/>
 <path fill="none" stroke="#0B2E1D" stroke-width="2.2" stroke-linecap="round" d="M75.2,68.6 A5.6,5.6 0 1,0 75.2,77.4"/>
 <path fill="none" stroke="#0B2E1D" stroke-width="1.6" stroke-linecap="round" d="M64.6,71.6 H72.4 M64.6,74.6 H72.4"/>
 </g>

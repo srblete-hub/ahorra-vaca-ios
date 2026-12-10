@@ -4,15 +4,15 @@ import { useMemo, useRef, useState } from 'react'
 import { BigAmountInput, TextField, parseAmount, useMoney } from '../components'
 import { Icon } from '../icons'
 import { useNav, type SheetRoute } from '../nav'
-import { db, financeDataOf, getState, toast, useDB, useSettings } from '../../data/store'
+import { db, financeDataOf, useDB, useSettings } from '../../data/store'
 import type { Expense, RecurringBill } from '../../data/models'
 import { MONTHS_SHORT, WEEKDAYS, dayOfWeek, ofEpochDay, toEpochDay, type LocalDate } from '../../data/dates'
 import {
-  BillReminders, Bills, Classifier, Merchants, RecurringDetector, SPEND_TAG_INFO, SpendSearch, StatementMatcher, StatementParser,
+  BillReminders, Bills, CancelLinks, Classifier, Merchants, RecurringDetector, SPEND_TAG_INFO, SpendSearch, StatementParser,
   SubscriptionCatalog, SubscriptionChecker, isDebt, spendTagOf,
-  type NextCharge, type SpendTag, type StatementCompare, type StatementRow, type SubscriptionCatalogItem,
+  type NextCharge, type SpendTag, type StatementRow, type SubscriptionCatalogItem,
 } from '../../domain'
-import { AccountChoices, Chips, FieldLabel, FormSheet, MerchantLogo, NumberField, Spinner, defaultAccountId, useCurrencySymbol } from './form'
+import { Choice, Chips, FieldLabel, FormSheet, MerchantLogo, NumberField, Spinner, defaultAccountId, useCurrencySymbol } from './form'
 
 type R<N extends SheetRoute['name']> = Extract<SheetRoute, { name: N }>
 interface P<N extends SheetRoute['name']> { route: R<N>; onClose: () => void }
@@ -58,43 +58,45 @@ export function TripSheet({ onClose }: P<'trip'>) {
 
 // ---------- Importar extracto del banco ----------
 
-const NOTHING_FOUND = 'No he encontrado movimientos en ese archivo. Prueba con el Excel (.xlsx) o CSV que descarga tu banco.'
-
 /**
- * Elegir el archivo del extracto (ImportPick) y revisar lo que trae (ImportReview): cuántas líneas ya
- * estaban apuntadas y cuáles faltan. Las que faltan se pueden desmarcar antes de añadirlas. El saldo no se
- * toca (el banco ya las cobró); si el extracto trae el saldo final, se puede poner en la cuenta.
+ * Elegir el archivo del extracto (ImportPick) y leerlo como MainScreen.kt: si no salen movimientos, la hoja
+ * "No he podido leer el extracto" con el motivo (StatementParser.diagnose); si salen, db.openStatement pone ya el
+ * saldo disponible real en la cuenta y pasa a la revisión (Editing.ImportReview).
  */
 export function ImportStatementSheet({ onClose }: P<'importStatement'>) {
-  const [compare, setCompare] = useState<StatementCompare | null>(null)
+  const nav = useNav()
+  const [review, setReview] = useState<ImportReviewData | null>(null)
   const [reading, setReading] = useState(false)
   const input = useRef<HTMLInputElement>(null)
 
   const pick = async (file: File | undefined) => {
     if (!file) return
     setReading(true)
+    let bytes = new Uint8Array(0)
     try {
-      const bytes = new Uint8Array(await file.arrayBuffer())
-      const rows = await StatementParser.parse(bytes, file.name).catch(() => [] as StatementRow[])
-      if (rows.length === 0) { toast(NOTHING_FOUND); return }
-      const s = getState()
-      setCompare(StatementMatcher.compare(rows, s.expenses, s.incomes, s.transfers))
+      bytes = new Uint8Array(await file.arrayBuffer())
+      const parsed = await StatementParser.parseFile(bytes, file.name).catch(() => null)
+      if (!parsed || parsed.rows.length === 0) {
+        nav.edit({ name: 'importFailed', reason: StatementParser.diagnose(bytes, file.name) })
+        return
+      }
+      setReview(db.openStatement(parsed))
     } catch {
-      toast(NOTHING_FOUND)
+      nav.edit({ name: 'importFailed', reason: StatementParser.diagnose(bytes, file.name) })
     } finally {
       setReading(false)
       if (input.current) input.current.value = ''
     }
   }
 
-  if (compare) return <ImportReview c={compare} onClose={onClose} />
+  if (review) return <ImportReview r={review} onClose={onClose} />
   return (
     <FormSheet title="Importar extracto" onClose={onClose} primary={null}>
       <div className="sh-text">Sube el Excel o CSV del banco y añado lo que falte. Lo descargas desde la web o la app de tu banco (movimientos → exportar).</div>
       <input
         ref={input}
         type="file"
-        accept=".csv,.xlsx,.xls,.txt,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+        accept=".csv,.xlsx,.xls,.html,.htm,.txt,text/csv,text/plain,text/html,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
         className="sh-file"
         aria-label="Archivo del extracto"
         onChange={(e) => void pick(e.target.files?.[0])}
@@ -105,25 +107,35 @@ export function ImportStatementSheet({ onClose }: P<'importStatement'>) {
         </div>
         <div className="grow" style={{ minWidth: 0 }}>
           <div className="t">{reading ? 'Leyendo el archivo…' : 'Elegir archivo'}</div>
-          <div className="s">Excel (.xlsx) o CSV</div>
+          <div className="s">Excel (.xlsx, .xls), CSV o HTML</div>
         </div>
       </button>
     </FormSheet>
   )
 }
 
-function ImportReview({ c, onClose }: { c: StatementCompare; onClose: () => void }) {
+type ImportReviewData = ReturnType<typeof db.openStatement>
+
+/** Revisar lo que trae el extracto (ImportStatementSheet de ImportUi.kt). */
+function ImportReview({ r, onClose }: { r: ImportReviewData; onClose: () => void }) {
+  const c = r.compare
   const money = useMoney()
   const accounts = useDB((s) => s.accounts)
   const [chosen, setChosen] = useState<Set<StatementRow>>(() => new Set(c.fresh))
-  const [accountId, setAccountId] = useState<number | null>(() => defaultAccountId())
+  const [accountId, setAccountId] = useState<number | null>(() => r.accountId ?? defaultAccountId())
   const account = accounts.find((a) => a.id === accountId) ?? null
   const range = useMemo(() => {
     if (c.rows.length === 0) return null
-    const days = c.rows.map((r) => toEpochDay(r.date))
+    const days = c.rows.map((x) => toEpochDay(x.date))
     return [ofEpochDay(Math.min(...days)), ofEpochDay(Math.max(...days))] as const
   }, [c.rows])
-  const toggle = (r: StatementRow) => setChosen((prev) => { const n = new Set(prev); if (n.has(r)) n.delete(r); else n.add(r); return n })
+  const toggle = (x: StatementRow) => setChosen((prev) => { const n = new Set(prev); if (n.has(x)) n.delete(x); else n.add(x); return n })
+  const pendingSum = c.pending.reduce((a, e) => a + e.amount, 0)
+  const rep = c.repeatedExpenses.length + c.repeatedIncomes.length
+  const repLines = [
+    ...c.repeatedExpenses.map((e) => `${e.note} · −${money.fmt(e.amount)}`),
+    ...c.repeatedIncomes.map((i) => `${i.note.trim() || 'Ingreso'} · +${money.fmt(i.amount)}`),
+  ]
 
   return (
     <FormSheet
@@ -131,30 +143,58 @@ function ImportReview({ c, onClose }: { c: StatementCompare; onClose: () => void
       onClose={onClose}
       primary={chosen.size === 0 ? 'Cerrar' : `Añadir ${chosen.size}`}
       onPrimary={() => {
-        if (chosen.size > 0) db.importStatement(c.fresh.filter((r) => chosen.has(r)), accountId)
+        if (chosen.size > 0) db.importStatement(c.fresh.filter((x) => chosen.has(x)), accountId, null)
         onClose()
       }}
     >
       <div className="sh-box big">
         <div className="sh-strong" style={{ fontWeight: 600 }}>{c.rows.length} movimientos en el archivo</div>
-        <div className="sh-text">{c.matched} ya estaban apuntados · {c.fresh.length} nuevos</div>
-        {range && <div className="sh-text">Del {dmy(range[0])} al {dmy(range[1])}</div>}
+        <div className="sh-text" style={{ fontSize: 14 }}>{c.matched} ya estaban apuntados · {c.fresh.length} nuevos</div>
+        {range && <div className="sh-text" style={{ fontSize: 14 }}>Del {dmy(range[0])} al {dmy(range[1])}</div>}
       </div>
 
       {accounts.length > 0 && (
         <>
-          <FieldLabel>Cuenta del extracto</FieldLabel>
-          <AccountChoices accounts={accounts.filter((a) => !isDebt(a))} value={accountId} onChange={(id) => setAccountId(id)} />
+          <div style={{ fontSize: 14, fontWeight: 600 }}>Cuenta del extracto</div>
+          <Chips>
+            {accounts.filter((a) => !isDebt(a)).map((a) => <Choice key={a.id} text={a.name} selected={a.id === accountId} onClick={() => setAccountId(a.id)} />)}
+          </Chips>
         </>
       )}
 
-      {c.lastBalance != null && account != null && Math.abs(c.lastBalance - account.balance) >= 0.01 && (
-        <div className="sh-pasto sh-row">
-          <div className="grow">
-            <div style={{ fontSize: 14, fontWeight: 600 }}>Saldo según el extracto: {money.fmt(c.lastBalance)}</div>
-            <div style={{ fontSize: 12, opacity: 0.7 }}>En la app: {money.fmt(account.balance)}</div>
+      {/* El saldo disponible real de hoy ya se ha puesto en la app al abrir el extracto. */}
+      {c.availableToday != null ? (
+        <div className="sh-pasto col" style={{ gap: 4 }}>
+          <div className="sh-row" style={{ gap: 8 }}>
+            <Icon name="checkCircle" style={{ color: 'var(--prado)', flexShrink: 0 }} />
+            <div style={{ fontSize: 16, fontWeight: 600 }}>Saldo disponible hoy: {money.fmt(c.availableToday)}</div>
           </div>
-          <button type="button" className="sh-pill-prado" onClick={() => { db.setBalance(account.id, c.lastBalance!) }}>Ponerlo</button>
+          <div style={{ fontSize: 12, opacity: 0.8 }}>
+            {c.availableDeclared
+              ? 'Es el saldo disponible que pone el archivo.'
+              : c.pending.length === 0
+                ? 'Es el saldo del extracto: no hay pagos retenidos.'
+                : `Saldo del extracto ${money.fmt(c.lastBalance ?? 0)} − ${money.fmt(pendingSum)} retenidos (${c.pending.length} ${c.pending.length === 1 ? 'pago' : 'pagos'} de la app que aún no salen en el extracto).`}
+          </div>
+          {c.pending.slice(0, 5).map((e) => (
+            <div key={e.id} className="sh-soft-line">· {e.note.trim() || 'Pago'} −{money.fmt(e.amount)}</div>
+          ))}
+          {c.pending.length > 5 && <div style={{ fontSize: 12, opacity: 0.8 }}>y {c.pending.length - 5} más</div>}
+          <div style={{ fontSize: 12, opacity: 0.7 }}>
+            {(r.balanceBefore != null ? `Antes tenías ${money.fmt(r.balanceBefore)} en la app` : 'Ya coincidía con la app') + (account ? ` · ${account.name}` : '')}
+          </div>
+        </div>
+      ) : (
+        <div className="sh-text small">Este extracto no trae el saldo: revisa después que el de la cuenta coincide con el del banco.</div>
+      )}
+
+      {/* Repetidos de una importación anterior. */}
+      {rep > 0 && (
+        <div className="sh-ubre">
+          <div style={{ fontSize: 14, fontWeight: 600 }}>{rep} {rep === 1 ? 'movimiento repetido' : 'movimientos repetidos'} de antes</div>
+          {repLines.slice(0, 6).map((t, i) => <div key={i} className="sh-soft-line">{t}</div>)}
+          {rep > 6 && <div style={{ fontSize: 12, opacity: 0.8 }}>y {rep - 6} más</div>}
+          <button type="button" className="sh-pill-ubre" onClick={() => { db.removeRepeated(c.repeatedExpenses, c.repeatedIncomes); onClose() }}>Quitar repetidos</button>
         </div>
       )}
 
@@ -162,29 +202,29 @@ function ImportReview({ c, onClose }: { c: StatementCompare; onClose: () => void
         <div className="sh-text ink" style={{ fontSize: 16 }}>Todo lo del extracto ya estaba apuntado. No falta nada.</div>
       ) : (
         <>
-          <FieldLabel>Nuevos (toca para quitar alguno)</FieldLabel>
+          <div style={{ fontSize: 14, fontWeight: 600 }}>Nuevos (toca para quitar alguno)</div>
           <div className="sh-list">
-            {c.fresh.map((r, i) => {
-              const on = chosen.has(r)
-              const cleaned = Merchants.clean(r.concept)
-              const note = cleaned.trim() === '' ? r.concept : cleaned
-              const tag: SpendTag | null = r.amount < 0 ? Classifier.classify(note) : null
+            {c.fresh.map((x, i) => {
+              const on = chosen.has(x)
+              const cleaned = Merchants.clean(x.concept)
+              const note = cleaned.trim() === '' ? x.concept : cleaned
+              const tag: SpendTag | null = x.amount < 0 ? Classifier.classify(note) : null
               return (
-                <button key={i} type="button" className="sh-line" aria-pressed={on} onClick={() => toggle(r)}>
+                <button key={i} type="button" className="sh-line" aria-pressed={on} onClick={() => toggle(x)}>
                   <MerchantLogo note={note} tag={tag ?? 'OTHER'} size={40} />
                   <div className="grow">
                     <div className="t sh-ellipsis" style={{ color: on ? 'var(--ink)' : 'var(--muted)' }}>{note}</div>
-                    <div className="s">{dm(r.date)} · {tag ? SPEND_TAG_INFO[tag].label : 'Ingreso'}</div>
+                    <div className="s">{dm(x.date)} · {tag ? SPEND_TAG_INFO[tag].label : 'Ingreso'}</div>
                   </div>
-                  <div className="num sh-amt" style={{ color: !on ? 'var(--muted)' : r.amount < 0 ? 'var(--ink)' : 'var(--gain)' }}>
-                    {(r.amount < 0 ? '−' : '+') + money.fmt(Math.abs(r.amount))}
+                  <div className="num sh-amt" style={{ color: !on ? 'var(--muted)' : x.amount < 0 ? 'var(--ink)' : 'var(--gain)' }}>
+                    {(x.amount < 0 ? '−' : '+') + money.fmt(Math.abs(x.amount))}
                   </div>
                   <Icon name={on ? 'checkCircle' : 'radioUnchecked'} style={{ color: on ? 'var(--prado)' : 'var(--muted)', flexShrink: 0 }} />
                 </button>
               )
             })}
           </div>
-          <div className="sh-text small">Se añaden sin cambiar el saldo de la cuenta: el banco ya los cobró. Luego puedes cambiar la categoría de cualquiera.</div>
+          <div className="sh-text small">Los nuevos no restan del saldo uno a uno: el saldo de la cuenta queda como el del banco. Luego puedes cambiar la categoría de cualquiera.</div>
         </>
       )}
     </FormSheet>
@@ -261,19 +301,32 @@ export function SubscriptionsSheet({ onClose }: P<'subscriptions'>) {
         <div className="sh-list">
           {subs.map((c) => {
             const [line, urgent] = subline(c, d.today)
+            const cancelUrl = CancelLinks.url(c.bill.name)
             return (
-              <button key={c.bill.id} type="button" className="sh-line" onClick={() => nav.edit({ name: 'bill', bill: c.bill })}>
+              <div
+                key={c.bill.id}
+                role="button"
+                tabIndex={0}
+                className="sh-line"
+                style={{ cursor: 'pointer' }}
+                onClick={() => nav.edit({ name: 'bill', bill: c.bill })}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); nav.edit({ name: 'bill', bill: c.bill }) } }}
+              >
                 <MerchantLogo note={c.bill.name} tag="SUBSCRIPTIONS" size={40} />
                 <div className="grow">
                   <div className="t sh-ellipsis">{c.bill.name}</div>
                   <div className="s" style={urgent ? { color: 'var(--ubre-fuerte)', fontWeight: 500 } : undefined}>{line}</div>
                 </div>
                 {c.bill.remind === false && <Icon name="notificationsOff" size={16} style={{ color: 'var(--muted)', flexShrink: 0 }} />}
+                {cancelUrl && (
+                  // Enlace a la página para darse de baja (no da de baja por ti): se abre en Safari.
+                  <button type="button" className="sh-cancel" onClick={(e) => { e.stopPropagation(); window.open(cancelUrl, '_blank') }}>Dar de baja</button>
+                )}
                 <div style={{ textAlign: 'right', flexShrink: 0 }}>
                   <div className="num sh-amt">{money.fmt(c.bill.amount)}</div>
                   <div className="sh-text small">{c.bill.yearly ? 'al año' : 'al mes'}</div>
                 </div>
-              </button>
+              </div>
             )
           })}
         </div>

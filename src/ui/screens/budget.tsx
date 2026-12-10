@@ -4,7 +4,7 @@ import type { Category } from '../../data/models'
 import { plusMonths, sameMonth, thisMonth, todayEpoch, toEpochDay, monthDays, ymOfEpoch, type YearMonth } from '../../data/dates'
 import { db, useDB, useSettings } from '../../data/store'
 import {
-  ALLOCATION_PRESET_INFO, ALLOCATION_PRESET_VALUES, Allocation, Budgeting, Insights, MonthComparer, Stats, byTag, useMonthIncome, usePlanning,
+  ALLOCATION_PRESET_INFO, ALLOCATION_PRESET_VALUES, Allocation, Budgeting, Insights, MonthComparer, SpendRules, Stats, byTag, useMonthIncome, usePlanning,
   type SpendTag,
 } from '../../domain'
 import { ScreenHeader } from '../header'
@@ -53,7 +53,13 @@ export function BudgetScreen() {
 
   const monthIncome = useMonthIncome(month)
   const isCurrent = sameMonth(month, thisMonth())
-  const expenses = useMemo(() => allExpenses.filter((e) => sameMonth(ymOfEpoch(e.epochDay), month)), [allExpenses, month.year, month.month])
+  const monthExpenses = useMemo(() => allExpenses.filter((e) => sameMonth(ymOfEpoch(e.epochDay), month)), [allExpenses, month.year, month.month])
+  // Los gastos ocultos (a mano o por una regla) se ven en la lista pero no cuentan en tus números.
+  const hiddenIds = settings.hiddenIds
+  const expenses = useMemo(() => {
+    const h = new Set(hiddenIds ?? [])
+    return monthExpenses.filter((e) => !h.has(e.id) && !SpendRules.hides(e))
+  }, [monthExpenses, hiddenIds])
 
   // Copia local del reparto: los deslizadores la cambian al momento y se guarda al soltar.
   const [draft, setDraft] = useState<Category[]>(categories)
@@ -90,7 +96,7 @@ export function BudgetScreen() {
   if (view === 3) {
     body = <StatsSection stats={Stats.of(planning.data, statsPeriod)} period={statsPeriod} onPeriod={setStatsPeriod} onTag={openTag} onEdit={nav.edit} />
   } else if (view !== 2) {
-    const moves = buildMoves(month, allExpenses, allIncomes, transfers, accounts, bills)
+    const moves = buildMoves(month, allExpenses, allIncomes, transfers, accounts, bills, new Set(settings.hiddenIds ?? []))
     const len = monthDays(month)
     const allowance = planning.budget && planning.budget.base > 0 ? planning.budget.base / len : planning.safe.perDay ?? 0
     // Cobros que aún no han llegado este mes (nómina, YouTube el 22…), con su importe previsto.
@@ -255,13 +261,13 @@ export function BudgetScreen() {
 
         {/* ---------- Pagos del mes ---------- */}
         <SectionTitle title="Pagos del mes" />
-        {expenses.length === 0 ? (
+        {monthExpenses.length === 0 ? (
           <div className="bd-card" style={{ padding: 8 }}>
             <EmptyState icon="receipt" title="Sin pagos este mes" body="Apúntalos con el + (o pega el aviso del banco)." />
           </div>
         ) : (
           <div className="bd-list">
-            {[...expenses].sort((a, b) => b.epochDay - a.epochDay || b.createdAt - a.createdAt).map((e) => (
+            {[...monthExpenses].sort((a, b) => b.epochDay - a.epochDay || b.createdAt - a.createdAt).map((e) => (
               <ExpenseRow key={e.id} e={e} categories={categories} accounts={accounts} onClick={() => nav.edit({ name: 'expense', expense: e })} />
             ))}
           </div>
@@ -276,7 +282,10 @@ export function BudgetScreen() {
       <MonthSelector month={month} onShift={(by) => setMonth(plusMonths(month, by))} />
       <Segmented options={[1, 0, 3, 2]} value={view} onChange={setView} label={(v) => ['Calendario', 'Lista', 'Resumen', 'Gráficas'][v]} />
       {body}
-      <MoveSelectionBar picked={Object.values(picked)} onDone={() => setPicked({})} onMerge={(ids, name) => db.mergeExpenses(ids, name)} />
+      <MoveSelectionBar
+        picked={Object.values(picked)} onDone={() => setPicked({})} onMerge={(ids, name) => db.mergeExpenses(ids, name)}
+        onBulkTag={(ids, t) => db.bulkTag(ids, t)} onBulkHide={(ids) => db.bulkHide(ids)} onBulkDelete={(ids) => db.bulkDelete(ids)}
+      />
     </div>
   )
 }

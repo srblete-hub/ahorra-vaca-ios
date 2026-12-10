@@ -12,7 +12,7 @@ import {
   makeTagLimit, spendTag, spendTagOf, usePlanning, type Goal, type SpendTag,
 } from '../../domain'
 import {
-  Choice, Chips, FieldLabel, FormSheet, MerchantLogo, NumberField, Seg, TAG_COLOR, TAG_ICON, accountIcon, editable, pct1,
+  Choice, Chips, FieldLabel, FormSheet, MerchantLogo, NumberField, Seg, SwitchBox, TAG_COLOR, TAG_ICON, accountIcon, editable, pct1,
   useConfirmDelete, useCurrencySymbol,
 } from './form'
 
@@ -222,6 +222,7 @@ export function TagLimitSheet({ route, onClose }: P<'tagLimit'>) {
   const current = Budgeting.parseLimits(settings.tagLimitsRaw)[tag] ?? null
   const [amount, setAmount] = useState(editable(current?.amount ?? 0))
   const [weekly, setWeekly] = useState(current?.weekly ?? true)
+  const [carry, setCarry] = useState(() => (settings.rolloverTags ?? []).includes(tag))
   const value = parseAmount(amount)
   const label = SPEND_TAG_INFO[tag].label
   /** setTagLimit del ViewModel: null = volver a automático. */
@@ -239,6 +240,8 @@ export function TagLimitSheet({ route, onClose }: P<'tagLimit'>) {
       {value != null && (
         <div className="sh-text small sh-gain">{weekly ? `≈ ${money.fmt(value * 52 / 12)} al mes` : `≈ ${money.fmt(value * 12 / 52)} a la semana`}</div>
       )}
+      <SwitchBox title="Arrastrar al mes siguiente" sub="Lo que sobre se suma al límite del mes que viene (y si te pasas, se resta). Solo con límite al mes." checked={carry}
+        onChange={(v) => { setCarry(v); db.setRollover(tag, v) }} />
       {current != null && <button type="button" className="sh-link" onClick={() => put(null)}>Volver a automático</button>}
     </FormSheet>
   )

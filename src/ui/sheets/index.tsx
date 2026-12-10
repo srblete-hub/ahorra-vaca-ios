@@ -6,3 +6,6 @@ export { DebtSheet, TricountSheet, ExpectedIncomeSheet } from './friends'
 export { PastePaymentSheet } from './paste'
 
 export { TripSheet, ImportStatementSheet, SubscriptionsSheet, SpendSearchSheet } from './extras'
+
+// e44e4e2: herramientas tipo Origin (OriginUi.kt) y el extracto que no se pudo leer.
+export { ImportFailedSheet, SplitTagsSheet, RuleFormSheet, RulesSheet, ReviewSheet } from './origin'

@@ -4,6 +4,8 @@
 .inv-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; }
 .inv-tag { display: inline-flex; padding: 4px 8px; border-radius: 999px; font-size: 14px; font-weight: 600; }
 .inv-h2 { font-size: 20px; font-weight: 600; margin: 8px 4px 0; }
+/* "Favoritas" y "Activos": texto gris de 20, sin mayúsculas (como InvestmentsScreen.kt en e44e4e2). */
+.inv-h3 { font-size: 20px; line-height: 26px; color: var(--muted); padding: 0 4px; }
 .inv-card-title { font-size: 20px; font-weight: 600; }
 .inv-clamp2, .inv-clamp3 { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
 .inv-clamp2 { -webkit-line-clamp: 2; line-clamp: 2; }

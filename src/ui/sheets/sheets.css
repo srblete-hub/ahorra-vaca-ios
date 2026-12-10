@@ -8,7 +8,7 @@
   position: sticky; bottom: 0; z-index: 1;
   margin: 0 -24px calc(-1 * (var(--safe-bottom) + 24px));
   padding: 16px 24px calc(var(--safe-bottom) + 24px);
-  background: linear-gradient(to bottom, transparent, var(--card) 16px);
+  background: linear-gradient(to bottom, transparent, var(--bg) 16px);
 }
 
 .sh-delete { height: 40px; padding: 0 12px; border-radius: 999px; color: var(--loss); font-weight: 600; font-size: 16px; }
@@ -124,7 +124,7 @@
 .sh-amt { font-size: 16px; font-weight: 600; flex-shrink: 0; white-space: nowrap; }
 
 /* Aviso verde claro con botón (saldo del extracto). Mismos colores en claro y oscuro, como Vaca.Pasto. */
-.sh-pasto { border-radius: 16px; padding: 16px; background: var(--pasto); color: var(--tinta); }
+.sh-pasto { border-radius: 16px; padding: 16px; background: var(--pasto); color: var(--leche); }
 .sh-pill-prado, .sh-pill-pasto { flex-shrink: 0; min-height: 40px; padding: 8px 16px; border-radius: 999px; font-size: 14px; font-weight: 600; }
 .sh-pill-prado { background: var(--prado); color: var(--leche); }
 .sh-pill-prado:disabled { opacity: 0.5; }
@@ -152,3 +152,64 @@
 .sh-form .bd-logo { position: relative; border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08); display: grid; place-items: center; flex-shrink: 0; overflow: hidden; }
 .sh-form .bd-logo > .ico { position: absolute; inset: 0; }
 .sh-form .bd-logo img { border-radius: 50%; object-fit: contain; }
+
+/* ---------- e44e4e2: aspecto de FormSheet (Origin) ---------- */
+/* Cabecera: titular headlineSmall (Inter 24 seminegrita) y cerrar en un círculo gris de 40 con la X de 16. */
+.sheet .sheet-head { padding: 16px 16px 8px 24px; }
+.sheet .sheet-head > .title { font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -0.3px; min-width: 0; overflow-wrap: anywhere; }
+.sheet .sheet-head .icon-btn { background: var(--chip); }
+.sheet .sheet-head .icon-btn svg { width: 16px; height: 16px; }
+
+/* Importe grande (BigAmountInput): 56 extranegrita, el símbolo 28 en gris y abajo, el 0 de muestra en gris claro. */
+.sh-form .amount-input { font-size: 56px !important; letter-spacing: -2px; line-height: 1.1; }
+.sh-form .amount-input::placeholder { color: color-mix(in srgb, var(--muted) 50%, transparent); opacity: 1; }
+.sh-form .amount-input + span { font-size: 28px !important; font-weight: 700 !important; color: var(--muted); align-self: flex-end; padding-bottom: 10px; }
+
+/* SwitchRow: caja gris de radio 16; título en negrita; interruptor verde (gain) encendido, tarjeta con borde apagado. */
+.sh-switch { padding: 4px 16px; }
+.sh-switch .switch-row > .grow > div:first-child { font-weight: 700; }
+.sh-switch .switch, .sh-plain-switch .switch { background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+.sh-switch .switch.on, .sh-plain-switch .switch.on { background: var(--gain); box-shadow: none; }
+
+/* Botones de texto verdes (TextButton de "Dividir en categorías" · "Crear regla"). */
+.sh-textbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+.sh-textbtn { min-height: 40px; padding: 8px 12px; border-radius: 999px; color: var(--gain); font-weight: 600; font-size: 15px; }
+.sh-textbtn:active { background: var(--chip); }
+
+/* Píldora azul de Origin (Pill de OriginUi.kt): Vaca.Prado con texto blanco; ancha al pie de la hoja. */
+.sh-pill-wide { width: 100%; min-height: 48px; padding: 12px 20px; border-radius: 999px; background: var(--prado); color: #FFFFFF; font-size: 15px; font-weight: 600; text-align: center; }
+.sh-pill-wide:active:not(:disabled) { transform: scale(0.97); }
+.sh-pill-wide:disabled { opacity: 0.45; }
+.sh-pill-text { align-self: flex-start; min-height: 40px; padding: 8px 0; color: var(--prado); font-size: 15px; font-weight: 600; }
+.sh-pill-text:active { opacity: 0.7; }
+
+/* Selector de categoría de las hojas de Origin: fila que se desliza; la elegida, tintada y con borde de su color. */
+.sh-otags { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -12px; padding: 2px 12px; }
+.sh-otags::-webkit-scrollbar { display: none; }
+.sh-otag { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px; border-radius: 999px; background: var(--card); border: 2px solid transparent; color: var(--ink); font-size: 13px; white-space: nowrap; }
+.sh-otag:active { transform: scale(0.96); }
+
+/* Tarjetas de las hojas de Origin (fondo de página → tarjeta). */
+.sh-ocard { border-radius: 20px; background: var(--card); border: 1px solid var(--card-border); padding: 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.sh-ocard.r16 { border-radius: 16px; }
+.sh-ocard .sh-tap:active { opacity: 0.8; }
+.sh-tagchip { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 6px 12px; border-radius: 999px; color: var(--ink); font-size: 13px; }
+.sh-tagchip:active { transform: scale(0.97); }
+.sh-x { width: 32px; height: 32px; border-radius: 50%; background: var(--chip); color: var(--muted); display: grid; place-items: center; flex-shrink: 0; }
+.sh-x:active { transform: scale(0.9); }
+.sh-x svg { width: 16px; height: 16px; }
+.sh-part-amt { width: 120px; flex-shrink: 0; height: 48px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: transparent; outline: none; font-size: 16px; text-align: right; }
+.sh-part-amt:focus { border-color: var(--accent); }
+.sh-plain-switch .switch-row { padding: 0; }
+.sh-plain-switch .switch-row > .grow > div:first-child { font-size: 15px; font-weight: 500; }
+.sh-plain-switch .switch-row .small { font-size: 13px; }
+
+/* Repetidos del extracto (Vaca.UbreSuave) y su botón (UbreFuerte). */
+.sh-ubre { border-radius: 16px; padding: 16px; background: var(--ubre-suave); color: var(--leche); display: flex; flex-direction: column; gap: 8px; }
+.sh-pill-ubre { align-self: flex-start; min-height: 40px; padding: 8px 16px; border-radius: 999px; background: var(--ubre-fuerte); color: var(--leche); font-size: 14px; font-weight: 600; }
+.sh-pill-ubre:active { transform: scale(0.96); }
+.sh-soft-line { font-size: 12px; opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* "Dar de baja" en la lista de suscripciones. */
+.sh-cancel { flex-shrink: 0; padding: 4px 6px; border-radius: 12px; color: var(--prado); font-size: 12px; font-weight: 600; }
+.sh-cancel:active { background: color-mix(in srgb, var(--prado) 14%, transparent); }

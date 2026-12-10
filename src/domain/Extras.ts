@@ -1,6 +1,6 @@
 // Port de domain/Extras.kt: modo viaje, resumen de la noche, retos, hucha de redondeo, comparar meses,
 // la pregunta de Revolut y los eventos (varios pagos juntos).
-import type { Expense } from '../data/models'
+import type { Expense, IncomeSource } from '../data/models'
 import type { LocalDate, YearMonth } from '../data/dates'
 import { today as todayDate } from '../data/dates'
 import {
@@ -272,5 +272,23 @@ export const Events = {
       out.push({ note: p[0], amount, tag: p[2], createdAt: toLongOrNull(p[3]) ?? 0 })
     }
     return out.length > 0 ? out : null
+  },
+}
+
+// ---------- Nómina de YouTube ----------
+
+/**
+ * Lo que paga YouTube llega como transferencia de Google Ireland. Un ingreso de Google Ireland de más de 100 €
+ * entre el día 21 y el 24 es la nómina de YouTube: se enlaza a esa fuente y cuenta como cobrada.
+ */
+export const YouTubeIncome = {
+  matches(note: string, amount: number, date: LocalDate): boolean {
+    const n = Classifier.normalize(note)
+    return amount > 100 && date.day >= 21 && date.day <= 24 && (n.includes('google ireland') || n.includes('google ire') || n.includes('youtube'))
+  },
+
+  /** La fuente de YouTube: la que se llama así o, si no, la variable que cobra hacia el 22. */
+  source(sources: IncomeSource[]): IncomeSource | null {
+    return sources.find((s) => Classifier.normalize(s.name).includes('youtube')) ?? sources.find((s) => s.variable && s.dayFrom >= 18 && s.dayFrom <= 26) ?? null
   },
 }

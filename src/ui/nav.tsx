@@ -1,5 +1,6 @@
 // Navegación: pestañas, pantallas superpuestas (Overlay) y hojas (Editing), como MainScreen.kt.
 // El botón/gesto "atrás" de iPhone cierra primero la hoja y luego la pantalla superpuesta.
+import { tick } from '../native/haptics'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Account, CryptoHolding, Expense, Income, IncomeSource, RecurringBill, StockHolding } from '../data/models'
 import type { YearMonth } from '../data/dates'
@@ -22,6 +23,14 @@ export type OverlayRoute =
   | { name: 'news' }
   | { name: 'onboarding' }
   | { name: 'friends' }
+  | { name: 'streak' }
+  | { name: 'milk'; tab?: 'vaca' | 'canjear' }
+  | { name: 'pet' }
+  | { name: 'actions' }
+  | { name: 'forecast' }
+  | { name: 'inbox' }
+  | { name: 'week' }
+  | { name: 'learn' }
 
 /** Hojas (formularios) — mismos casos que Editing en Sheets.kt. */
 export type SheetRoute =
@@ -56,6 +65,11 @@ export type SheetRoute =
   | { name: 'importStatement' }
   | { name: 'subscriptions' }
   | { name: 'spendSearch'; query?: string }
+  | { name: 'importFailed'; reason: string }
+  | { name: 'splitTags'; expenseId: number }
+  | { name: 'ruleForm'; text: string; tag?: string }
+  | { name: 'rules' }
+  | { name: 'review' }
 
 interface Nav {
   tab: Tab
@@ -117,6 +131,7 @@ export function NavProvider({ children }: { children: ReactNode }) {
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const setTab = useCallback((t: Tab) => {
+    tick()
     setTabState(t)
     sessionStorageSet('tab', t)
     window.scrollTo({ top: 0 })

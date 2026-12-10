@@ -12,7 +12,6 @@ permissions:
 
 jobs:
   ipa:
-    # Mac Intel: los Mac ARM gratis de GitHub van saturados y la cola caduca a los 15 min.
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
@@ -29,7 +28,7 @@ jobs:
           npx cap add ios
           npx cap sync ios
 
-      - name: Enlace ahorravaca:// (atajo de Apple Pay), nombre e icono
+      - name: Enlace ahorravaca:// (atajo de Apple Pay), nombre e iconos
         run: |
           PLIST=ios/App/App/Info.plist
           /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes array" "$PLIST"
@@ -41,8 +40,8 @@ jobs:
           /usr/libexec/PlistBuddy -c "Delete :UISupportedInterfaceOrientations" "$PLIST" || true
           /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations array" "$PLIST"
           /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations:0 string UIInterfaceOrientationPortrait" "$PLIST"
-          npm i --no-save sharp@0.33.5
-          node scripts/ios-icon.mjs ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
+          # Icono principal (Clásico) y los iconos alternativos de la tienda de leche.
+          node scripts/ios-icon.mjs ios/App/App/Assets.xcassets
 
       - name: Compilar sin firmar
         run: |
@@ -51,7 +50,7 @@ jobs:
           xcodebuild -workspace App.xcworkspace -scheme App -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
             MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" archive | tail -20
+            ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS=YES             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" archive | tail -20
           mkdir -p "$RUNNER_TEMP/Payload"
           cp -R "$RUNNER_TEMP/App.xcarchive/Products/Applications/App.app" "$RUNNER_TEMP/Payload/"
           cd "$RUNNER_TEMP" && zip -qry "$GITHUB_WORKSPACE/AhorraVaca.ipa" Payload

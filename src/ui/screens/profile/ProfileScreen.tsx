@@ -1,8 +1,8 @@
 // Port de ui/screens/ProfileScreen.kt: foto, tick azul, tarjeta de miembro, racha, actividad, Wrapped, logros y amigos.
 import { useMemo, useRef, useState } from 'react'
 import { useSettings } from '../../../data/store'
-import { MONTHS, thisMonth, lengthOfMonth, ymOfEpoch } from '../../../data/dates'
-import { Debts, Streaks, usePlanning } from '../../../domain'
+import { MONTHS, thisMonth, lengthOfMonth, todayEpoch, ymOfEpoch } from '../../../data/dates'
+import { Debts, Streaks, Visits, milkWallet, usePlanning } from '../../../domain'
 import type { Achievement, DayMark, SpendStreak } from '../../../domain'
 import { Avatar, Card, IconTile, SERIES_COLORS, SectionLabel, Spots, useMoney } from '../../components'
 import { Icon } from '../../icons'
@@ -139,7 +139,7 @@ function ActivityTile({ icon, value, label, onClick }: { icon: string; value: nu
 function MemberCard({ level, name, missing, since }: { level: number; name: string; missing: number | null; since: { year: number; month: number } | null }) {
   return (
     <div className="pf-hero pf-member">
-      <Spots />
+      <Spots tone="#1F1F22" />
       <div className="pf-member-cow" aria-hidden="true"><img src="icon.svg" alt="" /></div>
       <div className="pf-member-top">
         <div className="pf-member-logo"><img src="icon.svg" alt="" /></div>

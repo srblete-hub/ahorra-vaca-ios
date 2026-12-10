@@ -15,6 +15,8 @@ const budget = () => import('./screens/budget')
 const invest = () => import('./screens/invest')
 const profile = () => import('./screens/profile')
 const sheets = () => import('./sheets')
+const vaca = () => import('./screens/vaca')
+const origin = () => import('./screens/origin')
 
 /** Pestañas: sin props (usan useNav / useDB / usePlanning). */
 export const TABS: Record<Tab, LazyExoticComponent<ComponentType<any>>> = {
@@ -40,6 +42,14 @@ export const OVERLAYS: Record<OverlayRoute['name'], LazyExoticComponent<Componen
   holding: pick(invest, 'HoldingDetailScreen'),
   news: pick(invest, 'NewsScreen'),
   friends: pick(budget, 'FriendsScreen'),
+  streak: pick(vaca, 'StreakScreen'),
+  milk: pick(vaca, 'MilkScreen'),
+  pet: pick(vaca, 'PetGameScreen'),
+  actions: pick(origin, 'ActionPlanScreen'),
+  forecast: pick(origin, 'ForecastScreen'),
+  inbox: pick(origin, 'InboxScreen'),
+  week: pick(origin, 'WeekStoriesScreen'),
+  learn: pick(origin, 'LearnScreen'),
 }
 
 /** Hojas: reciben `{ route, onClose }`. Todas viven en ui/sheets/ y se exportan desde ui/sheets/index.tsx. */
@@ -75,4 +85,9 @@ export const SHEETS: Record<SheetRoute['name'], LazyExoticComponent<ComponentTyp
   importStatement: pick(sheets, 'ImportStatementSheet'),
   subscriptions: pick(sheets, 'SubscriptionsSheet'),
   spendSearch: pick(sheets, 'SpendSearchSheet'),
+  importFailed: pick(sheets, 'ImportFailedSheet'),
+  splitTags: pick(sheets, 'SplitTagsSheet'),
+  ruleForm: pick(sheets, 'RuleFormSheet'),
+  rules: pick(sheets, 'RulesSheet'),
+  review: pick(sheets, 'ReviewSheet'),
 }

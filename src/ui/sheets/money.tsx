@@ -50,7 +50,7 @@ export function AddChooserSheet({ onClose }: P<'chooser'>) {
     <FormSheet title="¿Qué quieres añadir?" onClose={onClose} primary={null}>
       {options.map(([icon, title, sub, go], i) => (
         <button key={title} type="button" className="sh-option" onClick={go}>
-          <IconTile icon={icon} color={SERIES_COLORS[i % SERIES_COLORS.length]} />
+          <IconTile icon={icon} color={SERIES_COLORS[i % SERIES_COLORS.length]} size={40} />
           <div className="grow" style={{ minWidth: 0 }}>
             <div className="t">{title}</div>
             <div className="s">{sub}</div>
@@ -90,6 +90,8 @@ export function ExpenseSheet({ route, onClose }: P<'expense'>) {
   })
   const isNew = !initial.id
   const [notMine, setNotMine] = useState(initial.notMine === true)
+  // Oculto de tus números (Settings.hiddenIds): se cambia al momento, como en Android.
+  const [hidden, setHidden] = useState(() => (settings.hiddenIds ?? []).includes(initial.id))
   const [amount, setAmount] = useState(editable(initial.amount))
   const [note, setNote] = useState(initial.note)
   // Evento ("Cine jueves"): el desglose de los pagos que lleva dentro.
@@ -177,6 +179,16 @@ export function ExpenseSheet({ route, onClose }: P<'expense'>) {
       )}
       <BigAmountInput value={amount} onChange={setAmount} symbol={sym} autoFocus={isNew && !initial.fromCard} />
       <SwitchBox title="Pagado con dinero de otro" sub="Lo compraste por encargo con dinero que te pasaron: no cuenta como gasto tuyo" checked={notMine} onChange={setNotMine} />
+      {!isNew && (
+        <SwitchBox title="Ocultar de mis números" sub="Sigue en la lista, pero no cuenta en gastos, límites ni informes" checked={hidden}
+          onChange={(v) => { setHidden(v); db.setHidden(initial.id, v) }} />
+      )}
+      {!isNew && (
+        <div className="sh-textbtns">
+          <button type="button" className="sh-textbtn" onClick={() => nav.edit({ name: 'splitTags', expenseId: initial.id })}>Dividir en categorías</button>
+          <button type="button" className="sh-textbtn" onClick={() => nav.edit({ name: 'ruleForm', text: initial.note, tag: spendTagOf(initial.tag) ?? undefined })}>Crear regla</button>
+        </div>
+      )}
       <TextField label="Descripción (Mercadona, cena…)" value={note} onChange={(t) => {
         setNote(t)
         if (!tagChosen) {

@@ -28,6 +28,7 @@ export function AccountSheet({ route, onClose }: P<'account'>) {
   })
   const isNew = !initial.id
   const [name, setName] = useState(initial.name)
+  const [outOfWorth, setOutOfWorth] = useState(() => (getState().settings.hiddenAccounts ?? []).includes(initial.id))
   const [type, setType] = useState(initial.type)
   const [balance, setBalance] = useState(editable(initial.balance))
   const [note, setNote] = useState(initial.note)
@@ -61,6 +62,10 @@ export function AccountSheet({ route, onClose }: P<'account'>) {
       <Chips>
         {ACCOUNT_TYPE_ORDER.map((t) => <Choice key={t} text={ACCOUNT_TYPES[t].label} selected={t === type} onClick={() => setType(t)} icon={accountIcon(t)} />)}
       </Chips>
+      {!isNew && (
+        <SwitchBox title="No contar en mi patrimonio" sub="La cuenta sigue aquí, pero no suma a tu patrimonio" checked={outOfWorth}
+          onChange={(v) => { setOutOfWorth(v); db.setHiddenAccount(initial.id, v) }} />
+      )}
       <SwitchBox title="Da intereses" sub="Cuenta remunerada, depósito, fondo monetario…" checked={paysInterest} onChange={setPaysInterest} />
       {paysInterest && (
         <>

@@ -23,6 +23,22 @@ import type { SpendTag } from '../domain/Spend'
 import { Merchants } from '../domain/Merchants'
 import type { DetectedPayment } from '../domain/PaymentParser'
 import { NATIVE_STORAGE, nativeLoad, nativeSave } from '../native/storage'
+import { setAppIcon as setNativeAppIcon } from '../native/appIcon'
+import { StatementMatcher } from '../domain/Statement'
+import type { StatementCompare, StatementFile } from '../domain/Statement'
+import { YouTubeIncome } from '../domain/Extras'
+import { encodeSpendRule, SpendRules, spendRuleMatches } from '../domain/Spend'
+import type { SpendRule } from '../domain/Spend'
+import { Notices, syncGlobals } from '../domain/OriginTools'
+import type { Lesson } from '../domain/OriginTools'
+import { petAllowance, petTick, Shop, VacaPet, Visits } from '../domain/VacaLife'
+import type { ShopItem } from '../domain/VacaLife'
+import { LifeEvent } from '../domain/Forecast'
+import type { LifeEvent as LifeEventT } from '../domain/Forecast'
+import type { SuggestedLimit } from '../domain/ActionPlan'
+import { Budgeting, makeTagLimit } from '../domain/Budget'
+import type { LimitAlert } from '../domain/Alerts'
+import { date as dateOf } from '../domain/kt'
 
 export interface DB {
   accounts: Account[]
@@ -77,8 +93,11 @@ function load(): DB {
 let state: DB = load()
 syncTrips(state)
 
-/** Trips.all (domain/Extras) sigue a Settings.tripsRaw, como hace Prefs en Android. */
-function syncTrips(s: DB) { Trips.all = Trip.parseAll(s.settings.tripsRaw) }
+/**
+ * Valores globales del dominio que en Android pone Prefs al leer los ajustes: Trips.all (tripsRaw),
+ * SpendRules.all (rulesRaw) y HiddenAccounts.ids (hiddenAccounts).
+ */
+function syncTrips(s: DB) { Trips.all = Trip.parseAll(s.settings.tripsRaw); syncGlobals(s.settings) }
 const listeners = new Set<() => void>()
 let saveTimer: number | undefined
 
@@ -119,6 +138,7 @@ export async function hydrateNative(): Promise<'native' | 'migrated' | 'web'> {
 export function getState(): DB { return state }
 export function setState(next: DB) {
   if (next.settings.tripsRaw !== state.settings.tripsRaw) syncTrips(next)
+  else syncGlobals(next.settings)
   state = next
   persist()
   listeners.forEach((l) => l())
@@ -153,11 +173,13 @@ function adjust(accounts: Account[], accountId: number | null | undefined, delta
 }
 
 // ---------- Mensajes cortos (snackbar) ----------
-type Toast = { id: number; text: string }
+/** `action`: botón opcional en el aviso (p. ej. "Deshacer" tras borrar en bloque, como vm.undo en Android). */
+export type ToastAction = { label: string; run: () => void }
+type Toast = { id: number; text: string; action?: ToastAction }
 let toasts: Toast[] = []
 const toastListeners = new Set<() => void>()
-export function toast(text: string) {
-  const t = { id: Date.now() + Math.random(), text }
+export function toast(text: string, action?: ToastAction) {
+  const t: Toast = action ? { id: Date.now() + Math.random(), text, action } : { id: Date.now() + Math.random(), text }
   toasts = [...toasts, t]
   toastListeners.forEach((l) => l())
   window.setTimeout(() => { toasts = toasts.filter((x) => x.id !== t.id); toastListeners.forEach((l) => l()) }, Math.min(8000, Math.max(3200, text.length * 60)))
@@ -169,6 +191,12 @@ export function useToasts(): Toast[] {
 // ---------- Acciones (mismas reglas que FinanceDao / FinanceViewModel) ----------
 
 type New<T extends { id: number }> = Omit<T, 'id'> & { id?: number }
+
+/** La revisión de un extracto (Editing.ImportReview en Android). `balanceBefore` ≠ null si se cambió el saldo al abrirlo. */
+export interface ImportReview { compare: StatementCompare; accountId: number | null; balanceBefore: number | null }
+
+/** Lo último borrado en bloque, para "Deshacer". */
+let lastDeleted: Expense[] = []
 
 export const db = {
   // Ajustes
@@ -382,9 +410,13 @@ export const db = {
    * Añade las líneas del extracto que faltaban. No cambia el saldo de la cuenta: el banco ya las cobró
    * (y el saldo que tienes puesto ya las incluye). Devuelve cuántas se añadieron.
    */
-  importStatement(rows: StatementRow[], accountId: number | null): number {
+  importStatement(rows: StatementRow[], accountId: number | null, setBalance: number | null = null): number {
+    // El saldo real del banco, si el extracto lo trae: así la cuenta queda exacta pase lo que pase antes.
+    if (setBalance != null && accountId != null && getState().accounts.some((a) => a.id === accountId)) db.setBalance(accountId, setBalance)
     const cats = getState().categories
     const history = getState().expenses
+    // La nómina de YouTube (Google Ireland, más de 100 €, del 21 al 24) se enlaza a su fuente.
+    const yt = YouTubeIncome.source(getState().incomeSources)
     let n = 0
     update((s0) => {
       let s = s0
@@ -404,7 +436,8 @@ export const db = {
           s = { ...s, expenses: [...s.expenses, e] }
         } else {
           ;[id, s] = newId(s)
-          const i: Income = { id, sourceId: null, amount: r.amount, note, epochDay: ep(r.date), accountId, createdAt: Date.now() }
+          const src = YouTubeIncome.matches(r.concept, r.amount, r.date) ? yt : null
+          const i: Income = { id, sourceId: src?.id ?? null, amount: r.amount, note: src?.name ?? note, epochDay: ep(r.date), accountId, createdAt: Date.now() }
           s = { ...s, incomes: [...s.incomes, i] }
         }
         n++
@@ -458,6 +491,219 @@ export const db = {
     db.saveTransfer({ fromAccountId: fromId, toAccountId: toId, amount, note, epochDay: todayEpoch(), createdAt: Date.now() })
     toast(`Apuntado: ${fixed(amount, 0)} € al ahorro`)
   },
+
+  // ---------- Extracto: abrirlo, saldo real y repetidos (vm.openStatement / vm.removeRepeated) ----------
+
+  /**
+   * Lee el extracto ya parseado (StatementParser.parseFile): lo compara con lo apuntado y, si trae el saldo, lo pone ya
+   * en la cuenta del banco (saldo disponible real de hoy: el del archivo o el del extracto menos lo retenido).
+   * La cuenta: `accountId`, o la principal (Settings.bankMainId), o la primera cuenta bancaria. Devuelve la revisión
+   * (Editing.ImportReview de Android: { compare, accountId, balanceBefore }).
+   */
+  openStatement(file: StatementFile, accountId: number | null = null, today = todayDate()): ImportReview {
+    const s = getState()
+    const acc = (accountId != null ? s.accounts.find((a) => a.id === accountId) : undefined)
+      ?? s.accounts.find((a) => a.id === s.settings.bankMainId) ?? s.accounts.find((a) => a.type === 'BANK') ?? null
+    const compare = StatementMatcher.compare(file.rows, s.expenses, s.incomes, s.transfers, acc?.id ?? null, file.declaredAvailable, today)
+    let balanceBefore: number | null = null
+    const target = compare.availableToday
+    if (target != null && acc != null && Math.abs(acc.balance - target) >= 0.005) {
+      balanceBefore = acc.balance
+      db.setBalance(acc.id, target)
+    }
+    return { compare, accountId: acc?.id ?? null, balanceBefore }
+  },
+  /** Quita los repetidos de una importación anterior (no tocan el saldo: al importarlos tampoco se tocó). */
+  removeRepeated(expenses: Expense[], incomes: Income[]) {
+    const ex = new Set(expenses.map((e) => e.id)), inc = new Set(incomes.map((i) => i.id))
+    update((s) => ({ ...s, expenses: s.expenses.filter((e) => !ex.has(e.id)), incomes: s.incomes.filter((i) => !inc.has(i.id)) }))
+    toast(`Quitados ${expenses.length + incomes.length} repetidos`)
+  },
+
+  // ---------- Nómina de YouTube y aviso de gasto grande (PaymentRecorder) ----------
+
+  /** Nómina de YouTube leída de un aviso (Google Ireland): ingreso enlazado a la fuente de YouTube, sin repetir este mes. */
+  recordYouTube(amount: number, now = Date.now()): boolean {
+    const s = getState()
+    const inc = PaymentRecorder.youTubeIncome(YouTubeIncome.source(s.incomeSources), s.incomes, amount, todayEpoch(), null, now)
+    if (inc == null) return false
+    db.saveIncome(inc)
+    return true
+  },
+  /**
+   * Tras apuntar un pago: si pasa del umbral de Ajustes (Settings.largeAlert), avisa "Gasto grande: …" (aviso + bandeja).
+   * `fmtMoney` como NumberFormat es-ES con la moneda ("1.234,56 €"). Devuelve el aviso o null.
+   */
+  checkLargeExpense(amount: number, note: string, tag: SpendTag, fmtMoney: (v: number) => string, now = Date.now()): LimitAlert | null {
+    const a = PaymentRecorder.largeAlert(getState().settings.largeAlert, amount, note, tag, now, fmtMoney)
+    if (a) db.notify(a.title, a.text, now)
+    return a
+  },
+
+  // ---------- Bandeja de avisos ----------
+
+  /** Guarda un aviso en la bandeja (en Android, toda notificación). */
+  addNotice(title: string, text: string, at = Date.now()) {
+    update((s) => ({ ...s, settings: { ...s.settings, noticesRaw: Notices.add(s.settings.noticesRaw ?? '', { at, title, text }) } }))
+  },
+  /** Aviso dentro de la app (lo que en Android es una notificación): sale abajo y queda en la bandeja. */
+  notify(title: string, text: string, at = Date.now()) {
+    db.addNotice(title, text, at)
+    toast(text.trim() === '' ? title : `${title}. ${text}`)
+  },
+  clearNotices() { db.setSettings({ noticesRaw: '' }) },
+
+  // ---------- Racha, la vaca, la leche y la tienda ----------
+
+  /** Apunta que hoy has entrado (para la racha). No escribe si ya estaba (Prefs.recordVisit). */
+  recordVisit(today = todayEpoch()) {
+    const raw = getState().settings.visitsRaw ?? ''
+    if (Visits.parse(raw).has(today)) return
+    db.setSettings({ visitsRaw: Visits.add(raw, today) })
+  },
+  /** Cuenta los días cerrados desde la última vez: días sin entrar y días que te pasaste le bajan la salud a la vaca. */
+  tickPet(data: FinanceData, allowance: number) {
+    const st = getState().settings
+    const next = petTick(st, data, allowance, todayEpoch())
+    if (next && (next.petHealth !== st.petHealth || next.petDay !== st.petDay)) db.setSettings(next)
+  },
+  /** Igual que tickPet, con lo que toca gastar al día sacado de la planificación (como hace Inicio en Android). */
+  tickPetFrom(p: { budget: { base: number } | null; safe: { perDay: number }; data: FinanceData }) { db.tickPet(p.data, petAllowance(p)) },
+  /** Dar de comer a la vaca (`balance` = leche que tienes, milkWallet(...).balance). Para revivirla: feedPet(VacaPet.litresToRevive(salud), balance). */
+  feedPet(litres: number, balance: number) {
+    if (litres <= 0 || litres > balance) return
+    const st = getState().settings
+    db.setSettings({ milkSpent: (st.milkSpent ?? 0) + litres, petHealth: VacaPet.feed(st.petHealth, litres) })
+    toast(`¡Ñam! La vaca se ha tomado ${litres} ${litres === 1 ? 'litro' : 'litros'} de leche`)
+  },
+  /** Canjear algo de la tienda (y ponerlo ya: estilo o icono). */
+  buy(item: ShopItem, balance: number) {
+    if (item.price > balance) return
+    const st = getState().settings
+    const owned = (st.owned ?? []).includes(item.id) ? st.owned : [...(st.owned ?? []), item.id]
+    db.setSettings({ milkSpent: (st.milkSpent ?? 0) + item.price, owned })
+    toast(`¡Canjeado! Ya tienes «${item.name}»`)
+    if (item.kind === 'STYLE') db.setStyle(item.id); else db.setAppIcon(item.id)
+  },
+  setStyle(id: string) { db.setSettings({ style: id }) },
+  /** Guarda la elección y, en la app de iPhone, cambia el icono de verdad (iconos alternativos de iOS). */
+  setAppIcon(id: string) {
+    if (!Shop.byId(id)) return
+    db.setSettings({ appIcon: id })
+    void setNativeAppIcon(id)
+  },
+  /** Lección acertada: da su leche (una vez). */
+  completeLesson(l: Lesson) {
+    const done = getState().settings.lessonsDone ?? []
+    if (done.includes(l.id)) return
+    db.setSettings({ lessonsDone: [...done, l.id] })
+    toast(`¡Correcto! La vaca te da ${l.litres} ${l.litres === 1 ? 'litro' : 'litros'} de leche`)
+  },
+
+  // ---------- Tu plan y Tu futuro ----------
+
+  /** Pone de una vez los límites sugeridos (los de categorías que ya tenías se sustituyen). */
+  applySuggestedLimits(list: SuggestedLimit[]) {
+    const next = { ...Budgeting.parseLimits(getState().settings.tagLimitsRaw) }
+    for (const it of list) next[it.tag] = makeTagLimit(it.suggested, false)
+    db.setSettings({ tagLimitsRaw: Budgeting.formatLimits(next) })
+    toast(`Listo: ${list.length} límites puestos con tus últimos 6 meses`)
+  },
+  setForecast(events: LifeEventT[], target: number) { db.setSettings({ forecastRaw: LifeEvent.encodeAll(events), forecastTarget: target }) },
+  setForecastB(events: LifeEventT[]) { db.setSettings({ forecastRawB: LifeEvent.encodeAll(events) }) },
+  /** Estado de una acción de "Tu plan" (MoneyAction.id): 'done' | 'doing' | 'dismissed', o null para quitarlo. */
+  setActionState(id: string, st: string | null) {
+    const map = { ...(getState().settings.actionStates ?? {}) }
+    if (st == null) delete map[id]; else map[id] = st
+    db.setSettings({ actionStates: map })
+  },
+
+  // ---------- Herramientas tipo Origin ----------
+
+  /** Oculta (o vuelve a contar) un gasto en tus números. No se borra. */
+  setHidden(e: Expense | number, hidden: boolean) {
+    const id = typeof e === 'number' ? e : e.id
+    const now = new Set(getState().settings.hiddenIds ?? [])
+    if (hidden) now.add(id); else now.delete(id)
+    db.setSettings({ hiddenIds: [...now] })
+    toast(hidden ? 'Oculto: ya no cuenta en tus números' : 'Vuelve a contar en tus números')
+  },
+  /** Guarda una regla y la aplica también a lo ya apuntado (cambia la categoría de los que encajan; el saldo no cambia). */
+  addRule(rule: SpendRule) {
+    const list = [...SpendRules.parse(getState().settings.rulesRaw ?? '').filter((r) => r.contains !== rule.contains), rule]
+    db.setSettings({ rulesRaw: SpendRules.encode(list) })
+    let n = 0
+    if (rule.tag != null) {
+      const tag = rule.tag
+      const cats = getState().categories
+      update((s) => ({
+        ...s,
+        expenses: s.expenses.map((e) => {
+          if (!spendRuleMatches(rule, e.note) || e.tag === tag) return e
+          n++
+          return { ...e, tag, categoryId: Classifier.bucketFor(tag, cats) ?? e.categoryId }
+        }),
+      }))
+    }
+    toast('Regla guardada' + (n > 0 ? `: ${n} ${n === 1 ? 'movimiento cambiado' : 'movimientos cambiados'}` : ''))
+  },
+  removeRule(rule: SpendRule) {
+    const key = encodeSpendRule(rule)
+    db.setSettings({ rulesRaw: SpendRules.encode(SpendRules.parse(getState().settings.rulesRaw ?? '').filter((r) => encodeSpendRule(r) !== key)) })
+  },
+  /** La cola de "por revisar" empieza ahora (lo anterior se da por revisado). */
+  startReviewIfNeeded() { if ((getState().settings.reviewedAt ?? 0) === 0) db.setSettings({ reviewedAt: Date.now() }) },
+  markAllReviewed() { db.setSettings({ reviewedAt: Date.now() }) },
+  /** Cambia la categoría de varios gastos a la vez (el saldo no cambia). */
+  bulkTag(ids: number[], tag: SpendTag) {
+    const cat = Classifier.bucketFor(tag, getState().categories)
+    const set = new Set(ids)
+    update((s) => ({ ...s, expenses: s.expenses.map((e) => (set.has(e.id) ? { ...e, tag, categoryId: cat ?? e.categoryId } : e)) }))
+    toast(`${ids.length} ${ids.length === 1 ? 'movimiento' : 'movimientos'} a ${SPEND_TAG_INFO[tag].label}`)
+  },
+  bulkHide(ids: number[]) {
+    db.setSettings({ hiddenIds: [...new Set([...(getState().settings.hiddenIds ?? []), ...ids])] })
+    toast(`${ids.length} ocultos de tus números`)
+  },
+  /** Borra varios gastos (devolviendo el dinero a su cuenta); el aviso lleva "Deshacer" (undoBulkDelete). */
+  bulkDelete(ids: number[]) {
+    const list = getState().expenses.filter((e) => ids.includes(e.id))
+    for (const e of list) db.deleteExpense(e.id)
+    lastDeleted = list
+    toast(`${list.length} ${list.length === 1 ? 'movimiento borrado' : 'movimientos borrados'}`, { label: 'Deshacer', run: () => db.undoBulkDelete() })
+  },
+  undoBulkDelete() {
+    for (const e of lastDeleted) db.saveExpense(e)
+    toast('Recuperado')
+    lastDeleted = []
+  },
+  /** Divide un gasto en varias categorías (cada parte, un gasto). `parts` = [tipo, importe][]. */
+  splitByTag(e: Expense, parts: Array<[SpendTag, number]>) {
+    if (parts.length < 2) return
+    const cats = getState().categories
+    db.deleteExpense(e.id)
+    for (const [tag, amount] of parts) {
+      const { id: _old, ...rest } = e
+      void _old
+      db.saveExpense({ ...rest, amount, tag, categoryId: Classifier.bucketFor(tag, cats) ?? e.categoryId, rawText: '' })
+    }
+    toast(`Dividido en ${parts.length} categorías`)
+  },
+  /** El límite de esa categoría arrastra lo que sobra (o falta) al mes siguiente. */
+  setRollover(tag: SpendTag, on: boolean) {
+    const now = new Set(getState().settings.rolloverTags ?? [])
+    if (on) now.add(tag); else now.delete(tag)
+    db.setSettings({ rolloverTags: [...now] })
+  },
+  setLargeAlert(v: number) { db.setSettings({ largeAlert: v }) },
+  /** La cuenta no cuenta (o vuelve a contar) para el patrimonio. */
+  setHiddenAccount(id: number, hidden: boolean) {
+    const now = new Set(getState().settings.hiddenAccounts ?? [])
+    if (hidden) now.add(id); else now.delete(id)
+    db.setSettings({ hiddenAccounts: [...now] })
+  },
+  /** Tamaño de la letra (1 = normal); la UI lo aplica (p. ej. font-size del documento). */
+  setFontScale(v: number) { db.setSettings({ fontScale: v }) },
 
   // Transferencias
   /** Mueve el dinero: resta de una cuenta y suma a la otra. */
@@ -552,10 +798,28 @@ export const db = {
 
 /** Tareas al abrir la app (intereses del mes y nómina ya cobrada), como el init del ViewModel. */
 export function startupTasks() {
+  // Racha: hoy has entrado a mirar tus cuentas (MainActivity.onStart). Al volver a la app se apunta también (ver abajo).
+  db.recordVisit()
   applyMonthlyInterest()
   markPaidSalary()
+  linkYouTubeIncomes()
   // Suscripciones y recibos cuyo día de cobro ha llegado: se descuentan solos.
   try { db.chargeDueBills() } catch { /* como runCatching */ }
+}
+
+// Como MainActivity.onStart: cada vez que vuelves a la app (también otro día sin cerrarla) cuenta para la racha.
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { try { db.recordVisit() } catch { /* nada */ } } })
+}
+
+/** Ingresos de Google Ireland ya apuntados (más de 100 €, del 21 al 24) que no estaban enlazados a YouTube (sin tocar el saldo). */
+function linkYouTubeIncomes() {
+  const s = getState()
+  const yt = YouTubeIncome.source(s.incomeSources)
+  if (yt == null) return
+  const ids = new Set(s.incomes.filter((i) => i.sourceId == null && YouTubeIncome.matches(i.note, i.amount, dateOf(i.epochDay))).map((i) => i.id))
+  if (ids.size === 0) return
+  update((st) => ({ ...st, incomes: st.incomes.map((i) => (ids.has(i.id) ? { ...i, sourceId: yt.id } : i)) }))
 }
 
 /** Los datos de la app como FinanceData (BackgroundData.load en Android): sin el dinero de otros. */

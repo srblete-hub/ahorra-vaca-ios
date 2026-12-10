@@ -1,17 +1,20 @@
-// Pestaña Inicio (HomeScreen.kt, Android 595294f) y las pantallas que se abren desde ella: "¿Me lo compro?" y el chat.
-// Orden: En el banco, viaje, últimos movimientos, suscripciones, Revolut, Pepe, edad financiera, gasto de la semana + ritmo del mes,
+// Pestaña Inicio (HomeScreen.kt, Android e44e4e2) y las pantallas que se abren desde ella: "¿Me lo compro?" y el chat.
+// Arriba, sobre el cielo (SkyBackdrop): marca + cápsula, "Hola, (avatar) Nombre ·" + frase del día, tu plan (cristal),
+// racha y leche. Luego: En el banco (con las barras del gasto diario), movimientos por revisar, viaje, últimos movimientos, suscripciones, Revolut, Pepe, edad financiera, gasto de la semana + ritmo del mes,
 // avisos, límites, búsqueda, recibos, Pepe te recomienda, lectura semanal, hucha, retos, ingresos variables, anomalías, atajos y futuro.
 // Los avisos de recibos (BillWatch) salen como avisos dentro de la app desde PlanningEffects (Perfil), no aquí.
-import { useEffect, useMemo, useState } from 'react'
+import { tick } from '../../native/haptics'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { db, useDB, useSettings } from '../../data/store'
-import { ofEpochDay, sameMonth, thisMonth, today as todayDate, ymOfEpoch } from '../../data/dates'
+import { ofEpochDay, sameMonth, thisMonth, today as todayDate, todayEpoch, ymOfEpoch } from '../../data/dates'
 import {
-  Anomalies, BillReminders, CashPlanner, Challenges, IncomeMath, LimitAlerts, OthersMoney, PepeBot, PepeSuggest, PulseCalculator, RevolutAsk, RoundUp,
-  SubscriptionChecker, TodayLeft, Trips, TypicalSpend, UpcomingBills, usePlanning, WeeklyReader, isSaving,
+  ActionPlanner, Anomalies, BillReminders, Budgeting, CashPlanner, Challenges, DailyPhrase, IncomeMath, LimitAlerts, OthersMoney, PepeBot, PepeSuggest,
+  PulseCalculator, ReviewQueue, RevolutAsk, RoundUp, Streaks, SubscriptionChecker, TodayLeft, Trips, TypicalSpend, UpcomingBills, usePlanning, VacaPet,
+  Visits, WeeklyReader, isSaving, milkWallet, petAllowance,
 } from '../../domain'
 import type { PepeCtx } from '../../domain'
 import { ep, lenOfMonth } from '../../domain/kt'
-import { SERIES_COLORS, useMoney } from '../components'
+import { PlanGlassCard, SERIES_COLORS, SkyBackdrop, useMoney } from '../components'
 import { ScreenHeader } from '../header'
 import { Icon } from '../icons'
 import { useNav } from '../nav'
@@ -22,17 +25,15 @@ import { AnomaliesCard, ExpectedIncomeNudge, LimitAlertCard, UpcomingBillsCard, 
 import { FinancialAgeMini } from './home/age'
 import { DetectedCard, FutureMiniCard, RecentMovesCard, ShortcutCard } from './home/lists'
 import { BrandCard } from './home/shared'
+import { HomeGreeting, HomeHeroCards, ReviewCard } from './home/top'
+import { HomeSelectionBar, type HomePick, type Picks } from './home/selection'
+import { faceFor } from '../cow'
 import { ChallengeCard, RevolutAskCard, RoundUpCard, TagLimitsCard, TripCard } from './extras/cards'
 import { SubscriptionsCard } from './extras/subs'
 import { SpendSearchCard } from './extras/search'
 
 export { PurchaseScreen } from './home/purchase'
 export { ChatScreen } from './home/chat'
-
-function greeting(): string {
-  const h = new Date().getHours()
-  return h >= 6 && h <= 13 ? 'Buenos días' : h >= 14 && h <= 20 ? 'Buenas tardes' : 'Buenas noches'
-}
 
 export function HomeScreen() {
   const nav = useNav()
@@ -50,10 +51,27 @@ export function HomeScreen() {
 
   const [pulseInfo, setPulseInfo] = useState<string | null>(null)
   const [pepeAsk, setPepeAsk] = useState<string | null>(null)
+  // La selección para sumar es la misma idea que en Movimientos; al entrar en Inicio se empieza de cero.
+  const [picked, setPicked] = useState<Picks>({})
+  const toggle = (it: HomePick) => {
+    tick()
+    setPicked((cur) => {
+      const next = { ...cur }
+      if (next[it.key]) delete next[it.key]; else next[it.key] = it
+      return next
+    })
+  }
 
   const now = todayDate()
   const wealth = p.wealth
   const hasMoney = accounts.length > 0 || crypto.length > 0 || stocks.length > 0
+
+  // Al abrir Inicio: empieza la cola de "por revisar" y la vaca cuenta los días que han pasado (sin entrar o pasándote).
+  const ticked = useRef(false)
+  useEffect(() => {
+    db.startReviewIfNeeded()
+    if (!ticked.current) { ticked.current = true; db.tickPetFrom(p) }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Foto diaria del patrimonio (lo demás del init del ViewModel lo hace PlanningEffects).
   useEffect(() => { if (hasMoney) db.recordNetWorth(wealth.total) }, [wealth.total, hasMoney])
@@ -101,6 +119,22 @@ export function HomeScreen() {
     }
   }, [p, m.hidden, s.bankBuffer, s.userName, s.challengeRaw, s.challengesDone]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Racha de hoy y cara de la vaca: su salud (tamagotchi) y si hoy te has pasado. Racha = días seguidos entrando a la app.
+  const top = useMemo(() => {
+    const streak = Streaks.of(p.data, petAllowance(p))
+    const face = faceFor(VacaPet.state(s.petHealth), streak.today === 'OVER')
+    const visits = Visits.of(Visits.parse(s.visitsRaw), todayEpoch())
+    const wallet = milkWallet(s, p.achievements.filter((a) => a.unlocked).length, todayEpoch())
+    return { face, visits, wallet }
+  }, [p, s.petHealth, s.visitsRaw, s.challengesDone, s.milkSpent, s.lessonsDone]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Tu plan (como Origin): las acciones que siguen abiertas (ni hechas ni descartadas).
+  const plan = useMemo(() => {
+    const pl = ActionPlanner.of(p.data, Budgeting.parseLimits(s.tagLimitsRaw), m.fmt)
+    const open = pl.actions.filter((a) => s.actionStates[a.id] !== 'done' && s.actionStates[a.id] !== 'dismissed')
+    return { count: open.length, yearly: open.reduce((a, x) => a + x.yearly, 0), next: open[0] ?? null }
+  }, [p, s.tagLimitsRaw, s.actionStates, m.hidden]) // eslint-disable-line react-hooks/exhaustive-deps
+  const toReview = useMemo(() => ReviewQueue.pending(allExpenses, s.reviewedAt), [allExpenses, s.reviewedAt])
+
   const othersWhat = useMemo(() => OthersMoney.what(allIncomes)[0] ?? null, [allIncomes])
   const roundSaved = useMemo(() => transfers.filter((t) => t.note === 'Hucha de redondeo').reduce((a, t) => a + t.amount, 0), [transfers])
 
@@ -118,17 +152,30 @@ export function HomeScreen() {
 
   return (
     <div className="screen hm">
-      <ScreenHeader title={s.userName.trim() ? `Hola, ${s.userName.trim()}` : greeting()} />
+      {/* El cielo de arriba (como Origin): se queda quieto y el contenido pasa por encima. */}
+      <SkyBackdrop />
+      <div className="on-sky hm-top">
+        <ScreenHeader brand="ahorra, vaca" onSky
+          title={<HomeGreeting greeting="Hola" name={s.userName} line={DailyPhrase.of(now)} />} />
+      </div>
+      {hasMoney && (
+        <PlanGlassCard actions={plan.count} yearly={m.fmt(plan.yearly)} nextTitle={plan.next?.title} nextDetail={plan.next?.detail}
+          onClick={() => nav.open({ name: 'actions' })} />
+      )}
+      <HomeHeroCards streakDays={top.visits.current} face={top.face} litres={top.wallet.balance}
+        onStreak={() => nav.open({ name: 'streak' })} onLitres={() => nav.open({ name: 'pet' })} />
 
       {!hasMoney ? <SetupCard /> : (
         <>
           <BankHero wealth={wealth} accounts={accounts} snapshots={snapshots} todayLeft={derived.todayLeft}
-            othersHeld={p.data.othersHeld} othersWhat={othersWhat} />
+            othersHeld={p.data.othersHeld} othersWhat={othersWhat} data={p.data} />
+
+          {toReview.length > 0 && <ReviewCard count={toReview.length} onOpen={() => nav.edit({ name: 'review' })} />}
 
           {derived.tripStatus && <TripCard s={derived.tripStatus} onEnd={() => db.endTrip()} />}
 
           <RecentMovesCard expenses={allExpenses} incomes={allIncomes} transfers={transfers} accounts={accounts}
-            onMerge={(ids, n) => db.mergeExpenses(ids, n)} />
+            picked={picked} onToggle={toggle} />
 
           <SubscriptionsCard subs={derived.subs} today={p.data.today} pending={pendingSubs} onOpen={() => nav.edit({ name: 'subscriptions' })} />
 
@@ -193,6 +240,11 @@ export function HomeScreen() {
       )}
 
       {detected && <DetectedCard e={detected} categories={categories} />}
+
+      {/* Igual que en Movimientos: abajo, la suma de lo seleccionado, "Juntar" y "Listo", y la edición en bloque. */}
+      <HomeSelectionBar picked={Object.values(picked)} onDone={() => setPicked({})}
+        onMerge={(ids, name) => db.mergeExpenses(ids, name)}
+        onBulkTag={(ids, t) => db.bulkTag(ids, t)} onBulkHide={(ids) => db.bulkHide(ids)} onBulkDelete={(ids) => db.bulkDelete(ids)} />
 
       {pulseInfo && <PulseInfoSheet k={pulseInfo} p={derived.pulse} onClose={() => setPulseInfo(null)} />}
       {pepeAsk != null && (

@@ -4,7 +4,7 @@ import { MONTHS, thisMonth, toEpochDay, today as todayDate } from '../../../data
 import type { Account, Category, Expense, RecurringBill } from '../../../data/models'
 import { db, useDB } from '../../../data/store'
 import { Bills, usePlanning, type FlowEvent } from '../../../domain'
-import { EmptyState, IconTile, LineChart, ListRow, Overlay, Segmented, useMoney } from '../../components'
+import { BigAmount, EmptyState, IconTile, LineChart, ListRow, Overlay, Segmented, useMoney } from '../../components'
 import { Icon } from '../../icons'
 import { useNav } from '../../nav'
 import { AddButton, MintCard, Overline, SectionTitle, categoryColor, categoryIcon, dayDeMonth, prettyDate } from './common'
@@ -75,8 +75,8 @@ export function FutureScreen() {
 
   const title = (
     <div>
-      <div className="title">Tu futuro</div>
-      <div className="small muted" style={{ fontWeight: 400 }}>Cuánto tendrás disponible cada día</div>
+      <div className="w-ov-title">Tu futuro</div>
+      <div className="small muted" style={{ fontWeight: 400, letterSpacing: 0 }}>Cuánto tendrás disponible cada día</div>
     </div>
   )
   const newBill = () => nav.edit({ name: 'bill', bill: { name: '', amount: 0, day: 1, yearly: false, month: 1, categoryId: categories.find((c) => !c.isSavings)?.id ?? 0, accountId: accounts[0]?.id ?? null } })
@@ -102,7 +102,7 @@ export function FutureScreen() {
       {end && (
         <MintCard>
           <Overline>Disponible el {dayDeMonth(end[0])}</Overline>
-          <div className="hero-num" style={{ fontSize: 38, marginTop: 4, color: end[1] < 0 ? 'var(--loss)' : undefined }}>{m.fmt(end[1])}</div>
+          <BigAmount value={end[1]} size={40} color={end[1] < 0 ? 'var(--loss)' : undefined} style={{ marginTop: 4 }} />
           <div style={{ fontWeight: 600, fontSize: 14, marginTop: 4, color: lowest[1] < 0 ? 'var(--loss)' : 'var(--muted)' }}>
             Punto más bajo: {m.fmt(lowest[1])} · {prettyDate(lowest[0])}
           </div>

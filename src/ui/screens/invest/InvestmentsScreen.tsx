@@ -9,6 +9,7 @@ import { ScreenHeader } from '../../header'
 import { Icon } from '../../icons'
 import { useNav, type InvestKind } from '../../nav'
 import { BuzzSheet } from './buzz'
+import { MarketBriefCard } from '../origin/cards'
 import {
   CRYPTO_MARKET, CRYPTO_MARKET_IDS, ChangeChip, HistProbe, MARKET, RetryNote, Spark, UP_BLUE,
   changeOf, gainColor, markViewed, signedPct, symbolColor, usd, usePositions, type HistState, type Position,
@@ -98,6 +99,8 @@ export function InvestmentsScreen() {
       {stockTickers.map((t) => <HistProbe key={t} id={t} symbol={t} isCrypto={false} days={1} onData={onHist} />)}
       <ScreenHeader title="Inversiones" />
       <Segmented options={KINDS} value={kind} onChange={(k) => nav.openInvest(k)} label={(k) => KIND_LABEL[k]} />
+      {/* Tu cartera hoy: lo que has ganado o perdido en 24 h y lo que más se ha movido. */}
+      {positions.length > 0 && <MarketBriefCard holdings={positions.map((p) => [p.symbol, p.value, settings.dayChanges[p.symbol]])} />}
 
       {/* ---------- Valor actual ---------- */}
       <div className="col" style={{ gap: 4, padding: '0 4px' }}>
@@ -120,8 +123,8 @@ export function InvestmentsScreen() {
         )}
       </div>
 
-      {/* ---------- ¿De qué se está hablando? (solo cripto) ---------- */}
-      {kind === 'CRYPTO' && (
+      {/* ---------- ¿De qué se está hablando? (solo cripto y si ya tienes alguna, como en Android) ---------- */}
+      {kind === 'CRYPTO' && positions.length > 0 && (
         <button className="inv-buzz-card" onClick={() => setBuzzOpen(true)}>
           <span className="inv-buzz-ico"><Icon name="news" size={24} /></span>
           <div className="grow" style={{ minWidth: 0, textAlign: 'left' }}>
@@ -154,7 +157,7 @@ export function InvestmentsScreen() {
       ) : (
         <>
           {/* ---------- Favoritas: tarjetas crema; el color solo en la línea (verde si sube, rosa si baja) ---------- */}
-          <div className="section-label">Favoritas</div>
+          <div className="inv-h3">Favoritas</div>
           <div className="hscroll">
             {positions.slice(0, 5).map((p) => {
               const usdPrice = coinUsd(p)
@@ -179,7 +182,7 @@ export function InvestmentsScreen() {
           </div>
 
           {/* ---------- Activos ---------- */}
-          <div className="section-label">Activos</div>
+          <div className="inv-h3">Activos</div>
           <div className="col" style={{ gap: 8 }}>
             {positions.map((p) => {
               const h = sparkOf(p)
@@ -191,7 +194,7 @@ export function InvestmentsScreen() {
                     <div className="ellipsis" style={{ fontWeight: 600 }}>{p.name}</div>
                     <div className="small muted ellipsis">{p.symbol}{usdPrice != null ? ` · precio ${usd(usdPrice)}` : ''}</div>
                   </div>
-                  {h.length >= 2 && <Spark values={h} color={h[h.length - 1] >= h[0] ? 'var(--gain)' : 'var(--loss)'} width={56} height={24} />}
+                  {h.length >= 2 && <Spark values={h} color={h[h.length - 1] >= h[0] ? 'var(--gain)' : 'var(--loss)'} width={64} height={24} />}
                   <div className="right" style={{ flexShrink: 0 }}>
                     {p.isCrypto && <div style={{ fontSize: 11 }} className="muted">lo tuyo</div>}
                     <div className="num" style={{ fontWeight: 600 }}>{money.fmt(p.value)}</div>

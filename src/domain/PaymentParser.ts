@@ -146,6 +146,19 @@ export const PaymentParser = {
     return { amount, currency: currencyCode(rawCurrency), merchant: merchant != null ? cleanMerchant(merchant) : null, raw: full }
   },
 
+  /** El primer importe del texto (para transferencias recibidas). */
+  firstAmount(text: string): number | null {
+    const after = AMOUNT_AFTER.exec(text)
+    let raw: string
+    if (after) raw = after[1]
+    else {
+      const before = AMOUNT_BEFORE.exec(text)
+      if (!before) return null
+      raw = before[2]
+    }
+    return PaymentParser.parseNumber(raw)
+  },
+
   looksLikeEmail(title: string | null, text: string | null): boolean {
     return EMAIL_LIKE.test([title, text].filter((x): x is string => x != null).join('\n'))
   },

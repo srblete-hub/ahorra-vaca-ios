@@ -38,6 +38,9 @@ export function accountIcon(t: AccountType): string {
     case 'FUND': return 'spa'
     case 'OTHER': return 'wallet'
     case 'DEBT': return 'creditCard'
+    case 'PROPERTY': return 'home'
+    case 'VEHICLE': return 'car'
+    case 'VALUABLES': return 'diamond'
   }
 }
 

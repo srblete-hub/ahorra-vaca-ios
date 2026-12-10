@@ -306,9 +306,40 @@ export const Classifier = {
   },
 }
 
-/** Tipo de un gasto: el elegido, o el que se deduce de su descripción (Expense.spendTag() en Kotlin). */
+/** Tipo de un gasto (Expense.spendTag() en Kotlin): tus reglas mandan; luego la categoría que elegiste y, si no, la que se deduce de la descripción. */
 export function spendTag(e: Expense): SpendTag {
-  return spendTagOf(e.tag) ?? Classifier.guess(e.note) ?? 'OTHER'
+  return SpendRules.match(e.note)?.tag ?? spendTagOf(e.tag) ?? Classifier.guess(e.note) ?? 'OTHER'
+}
+
+// ---------- Reglas ("Siempre que ponga… → categoría / ocultar") ----------
+// En Kotlin están en OriginTools.kt; aquí viven junto a spendTag() para no crear importaciones circulares.
+
+/** Si la descripción contiene `contains`, el gasto va a `tag` y/o se oculta de tus números. */
+export interface SpendRule { contains: string; tag: SpendTag | null; hide: boolean }
+
+export function makeSpendRule(contains: string, tag: SpendTag | null, hide: boolean): SpendRule { return { contains, tag, hide } }
+/** SpendRule.matches(note). */
+export function spendRuleMatches(r: SpendRule, note: string): boolean {
+  return r.contains.trim() !== '' && Classifier.normalize(note).includes(Classifier.normalize(r.contains))
+}
+/** SpendRule.encode(). */
+export function encodeSpendRule(r: SpendRule): string {
+  return `${r.contains.replace(/\|/g, ' ').replace(/;/g, ' ')}|${r.tag ?? ''}|${r.hide ? 1 : 0}`
+}
+export const sameSpendRule = (a: SpendRule, b: SpendRule): boolean => a.contains === b.contains && a.tag === b.tag && a.hide === b.hide
+
+export const SpendRules = {
+  /** Las reglas del usuario (las pone el almacén con Settings.rulesRaw, como Prefs en Android). */
+  all: [] as SpendRule[],
+  parse(raw: string): SpendRule[] {
+    return raw.split(';').flatMap((p) => {
+      const f = p.split('|')
+      return f.length !== 3 || f[0].trim() === '' ? [] : [makeSpendRule(f[0], spendTagOf(f[1]), f[2] === '1')]
+    })
+  },
+  encode(list: SpendRule[]): string { return list.map(encodeSpendRule).join(';') },
+  match(note: string): SpendRule | null { return SpendRules.all.find((r) => spendRuleMatches(r, note)) ?? null },
+  hides(e: Expense): boolean { return SpendRules.match(e.note)?.hide === true },
 }
 
 /** Un gasto leído de una frase: "18 € en una cena con amigos". daysAgo = 1 si dice "ayer". */

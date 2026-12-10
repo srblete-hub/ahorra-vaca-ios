@@ -9,7 +9,8 @@ import { IS_NATIVE } from '../../../data/services/net'
 import { db, exportJson, importJson, resetAll, toast, useSettings } from '../../../data/store'
 import { today, isoDate } from '../../../data/dates'
 import { refreshCrypto, refreshStocks } from '../../../data/services/actions'
-import { Button, ConfirmDialog, IconTile, Overlay, SERIES_COLORS, SectionLabel, Segmented, Sheet } from '../../components'
+import { Button, ConfirmDialog, IconTile, Overlay, SERIES_COLORS, SectionLabel, Segmented, Sheet, styleInfo } from '../../components'
+import { SpendRules } from '../../../domain'
 import { Icon } from '../../icons'
 import { useNav, type OverlayRoute } from '../../nav'
 import { changePin } from '../../auth'
@@ -20,6 +21,20 @@ const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'MXN']
 type Theme = 'system' | 'light' | 'dark'
 const THEME_LABEL: Record<Theme, string> = { system: 'Sistema', light: 'Claro', dark: 'Oscuro' }
 const REMIND_DAYS: Array<[number, string]> = [[0, 'No'], [1, '1 día'], [2, '2 días'], [3, '3 días']]
+const LARGE_ALERT: Array<[number, string]> = [[0, 'No'], [50, '50 €'], [100, '100 €'], [200, '200 €'], [500, '500 €']]
+const FONT_SCALE: Array<[number, string]> = [[1, 'Normal'], [1.15, 'Grande'], [1.3, 'Muy grande']]
+
+/** Fila de opciones en píldora (ChoiceRow): la elegida en azul. */
+function ChoiceRow({ options, current, onPick, label }: { options: Array<[number, string]>; current: number; onPick: (v: number) => void; label: string }) {
+  return (
+    <div className="pf-choices" role="radiogroup" aria-label={label}>
+      {options.map(([v, text]) => {
+        const on = Math.abs(v - current) < 0.01
+        return <button key={v} type="button" role="radio" aria-checked={on} className={on ? 'on' : ''} onClick={() => onPick(v)}>{text}</button>
+      })}
+    </div>
+  )
+}
 
 function isStandalone(): boolean {
   try {
@@ -103,8 +118,27 @@ export function SettingsScreen({ route: _route }: { route: OverlayRoute }) {
     db.setSettings({ onboardingDone: false })
   }
 
+  const rules = SpendRules.parse(s.rulesRaw ?? '').length
+
   return (
     <Overlay title="Ajustes" onClose={nav.back}>
+      {/* ---------- Herramientas (como en Origin) ---------- */}
+      <SectionLabel>Herramientas</SectionLabel>
+      <div className="pf-group">
+        <Row icon="rule" color={SERIES_COLORS[0]} title="Tus reglas"
+          subtitle={rules === 0 ? '"Siempre que ponga X, ponlo en Y" u ocúltalo' : `${rules} ${rules === 1 ? 'regla' : 'reglas'}`}
+          onClick={() => nav.edit({ name: 'rules' })} />
+        <div className="pf-block">
+          <div className="t">Aviso de gasto grande</div>
+          <div className="s">Te aviso al momento de cada pago con tarjeta por encima de:</div>
+          <ChoiceRow options={LARGE_ALERT} current={s.largeAlert ?? 0} onPick={(v) => db.setLargeAlert(v)} label="Aviso de gasto grande" />
+        </div>
+        <div className="pf-block">
+          <div className="t">Tamaño de la letra</div>
+          <ChoiceRow options={FONT_SCALE} current={s.fontScale ?? 1} onPick={(v) => db.setFontScale(v)} label="Tamaño de la letra" />
+        </div>
+      </div>
+
       {/* ---------- Seguridad ---------- */}
       <SectionLabel>Seguridad</SectionLabel>
       <div className="pf-group">
@@ -151,7 +185,8 @@ export function SettingsScreen({ route: _route }: { route: OverlayRoute }) {
       {/* ---------- Apariencia ---------- */}
       <SectionLabel>Apariencia</SectionLabel>
       <div className="pf-group">
-        <Row icon="brightness" color={SERIES_COLORS[4]} title="Tema" subtitle="Sistema sigue el modo claro u oscuro del iPhone" />
+        <Row icon="storefront" color={SERIES_COLORS[0]} title="Estilo" subtitle={`${styleInfo(s.style).nombre} · Más estilos en la tienda de leche`} onClick={() => nav.open({ name: 'milk', tab: 'canjear' })} chevron />
+        <Row icon="brightness" color={SERIES_COLORS[4]} title="Tema" subtitle="Solo para los estilos claros: Sistema sigue el modo claro u oscuro del iPhone" />
         <div className="pf-row-below">
           <Segmented<Theme> options={['system', 'light', 'dark']} value={s.theme} onChange={(t) => db.setSettings({ theme: t })} label={(t) => THEME_LABEL[t]} />
         </div>

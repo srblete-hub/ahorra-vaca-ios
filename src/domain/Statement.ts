@@ -1,13 +1,15 @@
-// Port de domain/Statement.kt: leer el extracto del banco (CSV o Excel .xlsx, sin librerías), compararlo con
-// lo apuntado y exportar tus movimientos a CSV.
+// Port de domain/Statement.kt: leer el extracto del banco (CSV, Excel .xlsx, Excel antiguo .xls con XlsReader y tablas
+// HTML con extensión .xls; sin librerías), compararlo con lo apuntado y exportar tus movimientos a CSV.
 // Diferencia con Kotlin: leer un .xlsx necesita descomprimir (DecompressionStream), así que
 // StatementParser.parse() y xlsx() son asíncronos (devuelven una Promise).
 import type { Expense, Income, Transfer } from '../data/models'
 import type { LocalDate } from '../data/dates'
-import { isoDate, lengthOfMonth } from '../data/dates'
+import { isoDate, lengthOfMonth, today as todayDate } from '../data/dates'
 import { date, ep, fixed, maxBy, minBy, sortedBy, sortedByDesc, toDoubleOrNull, toLongOrNull } from './kt'
 import { PaymentParser } from './PaymentParser'
 import { Classifier, SPEND_TAG_INFO, spendTag } from './Spend'
+import { XlsReader } from './XlsReader'
+import { Events } from './Extras'
 
 /** Una línea del extracto del banco: `amount` negativo = gasto, positivo = ingreso. */
 export interface StatementRow { date: LocalDate; concept: string; amount: number; balance: number | null }
@@ -79,10 +81,61 @@ async function unzip(bytes: Uint8Array, want: (name: string) => boolean): Promis
  */
 export const StatementParser = {
   async parse(bytes: Uint8Array | ArrayBuffer, fileName = ''): Promise<StatementRow[]> {
-    const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)
+    return (await StatementParser.parseFile(bytes, fileName)).rows
+  },
+
+  /** Las líneas del extracto y, si lo trae (arriba suele poner "Saldo disponible: …"), el saldo disponible. ASÍNCRONO (por el .xlsx). */
+  async parseFile(bytes: Uint8Array | ArrayBuffer, fileName = ''): Promise<StatementFile> {
+    void fileName
+    const table = await StatementParser.table(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes))
+    return { rows: StatementParser.fromTable(table), declaredAvailable: StatementParser.declaredAvailable(table) }
+  },
+
+  /** "Saldo disponible" escrito en el archivo (no la columna de saldo de cada operación). */
+  declaredAvailable(table: string[][]): number | null {
+    for (const row of table.slice(0, 40)) {
+      const i = row.findIndex((c) => norm(c).includes('saldo disponible') || norm(c) === 'disponible')
+      if (i < 0) continue
+      // El importe puede ir en la misma celda ("Saldo disponible: 1.234,56 €") o en las siguientes.
+      const cell = row[i]
+      const after = cell.includes(':') ? cell.slice(cell.indexOf(':') + 1) : ''
+      const m = /[-−]?\d[\d.,]*/.exec(after)?.[0]
+      const v = (m != null ? StatementParser.amount(m) : null) ?? row.slice(i + 1).map((c) => StatementParser.amount(c)).find((x) => x != null) ?? null
+      if (v != null) return v
+    }
+    return null
+  },
+
+  /** La tabla del archivo, sea del formato que sea (vacía si no se reconoce). */
+  async table(b: Uint8Array): Promise<string[][]> {
+    if (b.length === 0) return []
     const isZip = b.length > 4 && b[0] === 0x50 && b[1] === 0x4b
-    const table = isZip || fileName.toLowerCase().endsWith('.xlsx') ? await StatementParser.xlsx(b) : StatementParser.csv(StatementParser.decode(b))
-    return StatementParser.fromTable(table)
+    if (isZip) return StatementParser.xlsx(b)
+    if (XlsReader.isXls(b)) return XlsReader.read(b) // Excel antiguo (.xls)
+    const text = StatementParser.decode(b)
+    // Muchos bancos dan una tabla web con extensión .xls.
+    return /<t(able|r)[\s>]/i.test(text) ? StatementParser.html(text) : StatementParser.csv(text)
+  },
+
+  /** Tabla HTML (<tr><td>…): lo que exportan algunos bancos como "Excel". */
+  html(text: string): string[][] {
+    return [...text.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)].map((tr) =>
+      [...tr[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((td) =>
+        unescape(td[1].replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&#160;/g, ' ')).replace(/\s+/g, ' ').trim()),
+    ).filter((r) => r.length > 0)
+  },
+
+  /** Por qué no se ha podido leer un archivo, en palabras para el usuario. */
+  diagnose(bytes: Uint8Array | ArrayBuffer, fileName: string): string {
+    const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)
+    const n = fileName.trim() === '' ? 'el archivo' : fileName
+    let head = ''
+    for (let i = 0; i < Math.min(b.length, 512); i++) head += String.fromCharCode(b[i])
+    if (b.length === 0) return `No he podido abrir ${n}. Prueba a guardarlo primero en el móvil (Descargas) y abrirlo desde el botón + → Importar extracto del banco.`
+    if (head.startsWith('%PDF')) return `${n} es un PDF. Descarga los movimientos en Excel desde el banco: el PDF no lo leo.`
+    if (b.length > 1 && b[0] === 0x50 && b[1] === 0x4b) return 'Es un Excel (.xlsx), pero no encuentro las columnas de fecha e importe en su primera hoja.'
+    if (XlsReader.isXls(b)) return 'Es un Excel antiguo (.xls), pero no encuentro las columnas de fecha e importe en su primera hoja.'
+    return `No reconozco el formato de ${n} (${Math.trunc(b.length / 1024)} KB). Prueba con el Excel o el CSV que descarga tu banco.`
   },
 
   /** UTF-8, y si no cuadra, Windows-1252 (muchos bancos exportan así). */
@@ -232,31 +285,107 @@ export const StatementParser = {
   },
 }
 
+/** Un extracto leído: sus líneas y el saldo disponible si el archivo lo pone. */
+export interface StatementFile { rows: StatementRow[]; declaredAvailable: number | null }
+
 /** Resultado de comparar el extracto con lo apuntado. */
-export interface StatementCompare { rows: StatementRow[]; fresh: StatementRow[]; matched: number; lastBalance: number | null }
+export interface StatementCompare {
+  rows: StatementRow[]
+  fresh: StatementRow[]
+  matched: number
+  lastBalance: number | null
+  /** Pagos de la app en esa cuenta que aún no salen en el extracto: retenidos (se dejan). */
+  pending: Expense[]
+  /** Saldo disponible real de hoy: el que pone el archivo, o el del extracto menos lo retenido. */
+  availableToday: number | null
+  /** El archivo traía su "Saldo disponible". */
+  availableDeclared: boolean
+  /** Gastos de una importación anterior que repiten uno que ya estaba apuntado (se pueden quitar). */
+  repeatedExpenses: Expense[]
+  /** Ingresos repetidos (mismo importe y fechas cercanas): el que se apuntó después. */
+  repeatedIncomes: Income[]
+}
 
 export const StatementMatcher = {
+  /** Días de margen entre la fecha del banco y la apuntada. */
+  DAYS: 4,
+
   /**
    * Cada línea del extracto busca un movimiento apuntado con el mismo importe (±1 céntimo) y fecha cercana
-   * (±3 días: el banco a veces usa la fecha valor). Cada apuntado solo sirve para una línea.
+   * (±4 días: el banco a veces usa la fecha valor). Cada apuntado solo sirve para una línea. Un evento ("Cine jueves")
+   * cuenta pago a pago. `accountId` (la cuenta del extracto) y `declaredAvailable` sirven para el saldo disponible real.
    */
-  compare(rows: StatementRow[], expenses: Expense[], incomes: Income[], transfers: Transfer[]): StatementCompare {
-    interface Known { day: number; amount: number; used: boolean }
+  compare(
+    rows: StatementRow[], expenses: Expense[], incomes: Income[], transfers: Transfer[],
+    accountId: number | null = null, declaredAvailable: number | null = null, today: LocalDate = todayDate(),
+  ): StatementCompare {
+    const DAYS = StatementMatcher.DAYS
+    interface Known { day: number; amount: number; used: boolean; expenseId: number | null }
+    // Un evento ("Cine jueves") cuenta pago a pago: la entrada y las palomitas salen sueltas en el banco.
+    const expenseAmounts: Known[] = expenses.flatMap((e) =>
+      Events.parse(e.rawText)?.map((p): Known => ({ day: e.epochDay, amount: -p.amount, used: false, expenseId: e.id }))
+        ?? [{ day: e.epochDay, amount: -e.amount, used: false, expenseId: e.id }])
     const known: Known[] = [
-      ...expenses.map((e) => ({ day: e.epochDay, amount: -e.amount, used: false })),
-      ...incomes.map((i) => ({ day: i.epochDay, amount: i.amount, used: false })),
-      ...transfers.flatMap((t) => [{ day: t.epochDay, amount: -t.amount, used: false }, { day: t.epochDay, amount: t.amount, used: false }]),
+      ...expenseAmounts,
+      ...incomes.map((i): Known => ({ day: i.epochDay, amount: i.amount, used: false, expenseId: null })),
+      ...transfers.flatMap((t): Known[] => [{ day: t.epochDay, amount: -t.amount, used: false, expenseId: null }, { day: t.epochDay, amount: t.amount, used: false, expenseId: null }]),
     ]
     const fresh: StatementRow[] = []
     let matched = 0
     for (const r of sortedBy(rows, (x) => ep(x.date))) {
       const day = ep(r.date)
-      const hit = minBy(known.filter((k) => !k.used && Math.abs(k.amount - r.amount) < 0.011 && Math.abs(k.day - day) <= 3), (k) => Math.abs(k.day - day))
+      const hit = minBy(known.filter((k) => !k.used && Math.abs(k.amount - r.amount) < 0.011 && Math.abs(k.day - day) <= DAYS), (k) => Math.abs(k.day - day))
       if (hit) { hit.used = true; matched++ } else fresh.push(r)
     }
-    // Saldo final: el de la línea más reciente que lo traiga.
-    const last = maxBy(rows.filter((x) => x.balance != null), (x) => ep(x.date))?.balance ?? null
-    return { rows, fresh: sortedByDesc(fresh, (x) => ep(x.date)), matched, lastBalance: last }
+    // Retenidos: pagos de esa cuenta en la app, de los últimos días del extracto en adelante, que el banco aún no ha cargado.
+    const last = StatementMatcher.lastBalance(rows)
+    const lastDay = rows.length === 0 ? null : Math.max(...rows.map((x) => ep(x.date)))
+    const used = new Set(known.filter((k) => k.used && k.expenseId != null).map((k) => k.expenseId as number))
+    const t0 = ep(today)
+    const pending = lastDay == null ? [] : sortedByDesc(expenses.filter((e) =>
+      !used.has(e.id) && e.sourceApp !== 'Extracto' && (accountId == null || e.accountId === accountId) &&
+        e.epochDay >= lastDay - DAYS && e.epochDay <= t0), (e) => e.epochDay)
+    const available = declaredAvailable ?? (last != null ? last - pending.reduce((a, e) => a + e.amount, 0) : null)
+    return {
+      rows, fresh: sortedByDesc(fresh, (x) => ep(x.date)), matched, lastBalance: last, pending, availableToday: available,
+      availableDeclared: declaredAvailable != null,
+      repeatedExpenses: StatementMatcher.repeatedExpenses(expenses), repeatedIncomes: StatementMatcher.repeatedIncomes(incomes),
+    }
+  },
+
+  /**
+   * Saldo final del extracto: el de la línea más reciente. Si el archivo va de lo nuevo a lo viejo es la primera
+   * con saldo; si va de lo viejo a lo nuevo, la última (dentro de un mismo día, el orden del archivo manda).
+   */
+  lastBalance(rows: StatementRow[]): number | null {
+    const withBalance = rows.filter((r) => r.balance != null)
+    if (withBalance.length === 0) return null
+    const newestFirst = ep(withBalance[0].date) >= ep(withBalance[withBalance.length - 1].date)
+    return (newestFirst ? withBalance[0] : withBalance[withBalance.length - 1]).balance
+  },
+
+  /** Gastos traídos de un extracto que repiten otro apuntado (mismo importe, fechas cercanas). */
+  repeatedExpenses(expenses: Expense[]): Expense[] {
+    const others = expenses.filter((e) => e.sourceApp !== 'Extracto')
+    return expenses.filter((e) => e.sourceApp === 'Extracto').flatMap((imp) => {
+      const i = others.findIndex((o) => Math.abs(o.amount - imp.amount) < 0.011 && Math.abs(o.epochDay - imp.epochDay) <= StatementMatcher.DAYS)
+      if (i < 0) return []
+      others.splice(i, 1)
+      return [imp]
+    })
+  },
+
+  /** Ingresos repetidos: de cada pareja (mismo importe, fechas cercanas) se señala el que se apuntó después. */
+  repeatedIncomes(incomes: Income[]): Income[] {
+    const out: Income[] = []
+    const sorted = sortedBy(incomes, (i) => i.createdAt)
+    const used = new Set<number>()
+    sorted.forEach((a, i) => {
+      if (used.has(a.id)) return
+      const b = sorted.slice(i + 1).find((x) => !used.has(x.id) && Math.abs(a.amount - x.amount) < 0.011 && Math.abs(a.epochDay - x.epochDay) <= StatementMatcher.DAYS && x.sourceId == null)
+      if (b) { used.add(a.id); used.add(b.id); out.push(b) }
+    })
+    return out
   },
 }
 

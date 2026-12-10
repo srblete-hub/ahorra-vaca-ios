@@ -1,0 +1,31 @@
+/* Bienvenida, crear PIN y desbloqueo (AuthScreens.kt). Prefijo au-. Regla de los 8 puntos. */
+/* LightLayout: fondo del estilo, título serif centrado, subtítulo gris y el teclado. */
+.au-pin { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; background: var(--bg); color: var(--ink);
+  padding: calc(var(--safe-top) + 56px) calc(var(--safe-right) + 24px) calc(var(--safe-bottom) + 24px) calc(var(--safe-left) + 24px); }
+.au-title { font-family: var(--font-serif); font-weight: 400; font-size: 40px; line-height: 44px; letter-spacing: -0.0125em; text-align: center; overflow-wrap: anywhere; }
+.au-sub { margin-top: 8px; font-size: 15px; color: var(--muted); text-align: center; }
+.au-dots { display: flex; align-items: center; gap: 16px; height: 16px; margin-top: 32px; }
+.au-dots span { width: 12px; height: 12px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 15%, transparent); transition: width var(--press-ms) var(--ease-enter), height var(--press-ms) var(--ease-enter), background var(--press-ms) linear; }
+.au-dots span.on { width: 16px; height: 16px; background: var(--gain); }
+.au-dots.shake { animation: au-shake 0.35s; }
+@keyframes au-shake { 0%, 100% { transform: none; } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+.au-error { min-height: 20px; margin: 16px 0; color: var(--loss); font-size: 13px; text-align: center; }
+.au-keys { display: grid; grid-template-columns: repeat(3, 72px); gap: 16px 24px; }
+.au-key { width: 72px; height: 72px; border-radius: 50%; background: var(--card); box-shadow: var(--shadow); display: grid; place-items: center; font-size: 28px; font-weight: 600; color: var(--ink); transition: transform var(--press-ms) var(--ease-enter); }
+.au-key:active { transform: scale(0.94); }
+.au-key.plain { background: transparent; box-shadow: none; }
+.au-foot { margin-top: 24px; }
+/* Portada en verde bosque (Welcome). Colores fijos, iguales en todos los estilos. */
+.au-welcome { min-height: 100dvh; background: #0B2E1D; color: #FFFFFF; }
+.au-welcome-in { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column;
+  padding: calc(var(--safe-top) + 64px) calc(var(--safe-right) + 24px) calc(var(--safe-bottom) + 24px) calc(var(--safe-left) + 24px); }
+.au-logo { width: 48px; height: 48px; border-radius: 16px; background: #34C77B; color: #0B2E1D; display: grid; place-items: center; font-size: 28px; font-weight: 800; }
+.au-headline { margin-top: 40px; font-size: 40px; line-height: 48px; font-weight: 800; letter-spacing: -1.2px; }
+.au-headline em { font-style: normal; color: #34C77B; }
+.au-lead { margin-top: 16px; font-size: 16px; line-height: 24px; color: rgba(255, 255, 255, 0.75); }
+.au-name { margin-top: 40px; width: 100%; height: 56px; border-radius: 16px; border: 0; outline: none; padding: 0 16px; background: rgba(255, 255, 255, 0.1); color: #FFFFFF; caret-color: #34C77B; font-size: 16px; }
+.au-name::placeholder { color: rgba(255, 255, 255, 0.5); }
+.au-go { margin-top: 16px; width: 100%; height: 56px; border-radius: 999px; background: #34C77B; color: #0B2E1D; font-size: 16px; font-weight: 800; transition: transform var(--press-ms) var(--ease-enter); }
+.au-go:active:not(:disabled) { transform: scale(0.98); }
+.au-go:disabled { background: rgba(255, 255, 255, 0.12); color: rgba(255, 255, 255, 0.4); cursor: default; }
+.au-note { margin-top: 16px; text-align: center; font-size: 13px; color: rgba(255, 255, 255, 0.5); }

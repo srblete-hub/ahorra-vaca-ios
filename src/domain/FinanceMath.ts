@@ -13,23 +13,34 @@ export interface Wealth {
   savings: number
   invested: number
   debts: number
-  /** Patrimonio neto: lo que tienes menos lo que debes. */
+  /** Bienes (casa, coche, otros) a lo que valen. */
+  assets: number
+  /** Patrimonio neto: lo que tienes (también casa, coche y otros bienes) menos lo que debes. */
   total: number
   /** Lo construido a largo plazo (ahorro + inversiones − deudas), frente a la liquidez del día a día. */
   built: number
 }
 
-export function makeWealth(available: number, savings: number, invested: number, debts = 0): Wealth {
-  return { available, savings, invested, debts, total: available + savings + invested - debts, built: savings + invested - debts }
+export function makeWealth(available: number, savings: number, invested: number, debts = 0, assets = 0): Wealth {
+  return { available, savings, invested, debts, assets, total: available + savings + invested + assets - debts, built: savings + invested - debts }
 }
 
+/**
+ * Cuentas que no cuentan para el patrimonio (en Kotlin, `HiddenAccounts` de OriginTools.kt; aquí vive en FinanceMath
+ * para no crear importaciones circulares). Lo pone el almacén con Settings.hiddenAccounts.
+ */
+export const HiddenAccounts: { ids: Set<number> } = { ids: new Set<number>() }
+
 export const Wealth = {
-  of(accounts: Account[], crypto: CryptoHolding[], stocks: StockHolding[]): Wealth {
+  of(all: Account[], crypto: CryptoHolding[], stocks: StockHolding[]): Wealth {
+    // Las cuentas que ocultaste del patrimonio no cuentan.
+    const accounts = all.filter((a) => !HiddenAccounts.ids.has(a.id))
     return makeWealth(
-      sumOf(accounts.filter((a) => !isSaving(a) && !isDebt(a)), (a) => a.balance),
+      sumOf(accounts.filter((a) => !isSaving(a) && !isDebt(a) && !isAsset(a)), (a) => a.balance),
       sumOf(accounts.filter((a) => isSaving(a)), (a) => a.balance),
       sumOf(crypto, (c) => c.amount * c.price) + sumOf(stocks, (s) => s.shares * s.price),
       sumOf(accounts.filter((a) => isDebt(a)), (a) => a.balance),
+      sumOf(accounts.filter((a) => isAsset(a)), (a) => a.balance),
     )
   },
 }
@@ -37,7 +48,10 @@ export const Wealth = {
 const SavingTypes: AccountType[] = ['BANK_SAVINGS', 'HOME_SAVINGS', 'FUND']
 
 /** Es ahorro si da intereses o si es un sitio de guardar (cuenta de ahorro, hucha, fondo). */
-export function isSaving(a: Account): boolean { return !isDebt(a) && (a.interestRate > 0 || SavingTypes.includes(a.type)) }
+export function isSaving(a: Account): boolean { return !isDebt(a) && !isAsset(a) && (a.interestRate > 0 || SavingTypes.includes(a.type)) }
+
+/** Bienes (casa, coche, otros): suman al patrimonio pero no son dinero para gastar ni ahorro. */
+export function isAsset(a: Account): boolean { return a.type === 'PROPERTY' || a.type === 'VEHICLE' || a.type === 'VALUABLES' }
 
 export function isDebt(a: Account): boolean { return a.type === 'DEBT' }
 

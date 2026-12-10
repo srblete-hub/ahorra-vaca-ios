@@ -1,7 +1,7 @@
 // Modelos de datos: copia de data/Models.kt de la app Android.
 // Los ids son números; las fechas, "epochDay" (días desde 1970-01-01 en hora local, ver dates.ts).
 
-export type AccountType = 'BANK' | 'BANK_SAVINGS' | 'CASH' | 'HOME_SAVINGS' | 'WALLET' | 'FUND' | 'OTHER' | 'DEBT'
+export type AccountType = 'BANK' | 'BANK_SAVINGS' | 'CASH' | 'HOME_SAVINGS' | 'WALLET' | 'FUND' | 'OTHER' | 'DEBT' | 'PROPERTY' | 'VEHICLE' | 'VALUABLES'
 
 export const ACCOUNT_TYPES: Record<AccountType, { label: string; inBank: boolean }> = {
   BANK: { label: 'Cuenta bancaria', inBank: true },
@@ -13,8 +13,12 @@ export const ACCOUNT_TYPES: Record<AccountType, { label: string; inBank: boolean
   OTHER: { label: 'Otro sitio', inBank: false },
   /** Lo que debes (préstamo, tarjeta…): el saldo es lo pendiente y resta del patrimonio. */
   DEBT: { label: 'Préstamo o deuda', inBank: false },
+  /** Bienes: valen dinero y cuentan en el patrimonio, pero no se gastan. */
+  PROPERTY: { label: 'Vivienda (lo que vale)', inBank: false },
+  VEHICLE: { label: 'Coche o moto (lo que vale)', inBank: false },
+  VALUABLES: { label: 'Otros bienes (oro, arte, relojes…)', inBank: false },
 }
-export const ACCOUNT_TYPE_ORDER: AccountType[] = ['BANK', 'BANK_SAVINGS', 'CASH', 'HOME_SAVINGS', 'WALLET', 'FUND', 'OTHER', 'DEBT']
+export const ACCOUNT_TYPE_ORDER: AccountType[] = ['BANK', 'BANK_SAVINGS', 'CASH', 'HOME_SAVINGS', 'WALLET', 'FUND', 'OTHER', 'DEBT', 'PROPERTY', 'VEHICLE', 'VALUABLES']
 
 export interface Account {
   id: number
@@ -210,6 +214,43 @@ export interface Settings {
   pinSalt: string
   /** Tema: 'system' | 'light' | 'dark'. */
   theme: 'system' | 'light' | 'dark'
+  // ---- Novedades e44e4e2 (mismos nombres que Prefs.kt; los Set<…> de Kotlin son arrays sin repetidos) ----
+  /** Días (epochDay) que has entrado a la app, separados por comas: la racha. */
+  visitsRaw: string
+  /** Litros de leche ya gastados en la tienda o dando de comer a la vaca. */
+  milkSpent: number
+  /** Cosas de la tienda ya canjeadas (ids de Shop). */
+  owned: string[]
+  /** Estilo de la app y icono elegidos (ids de Shop). En iPhone el icono solo se guarda. */
+  style: string
+  appIcon: string
+  /** Salud de la vaca (0–100) y último día ya contado (0 = aún no ha llegado). */
+  petHealth: number
+  petDay: number
+  /** Hitos de "Tu futuro" ("tipo|año|importe|años;…"), la meta de patrimonio y el Plan B. */
+  forecastRaw: string
+  forecastTarget: number
+  forecastRawB: string
+  /** Gastos ocultos de tus números (no se borran). */
+  hiddenIds: number[]
+  /** Reglas "Siempre que ponga…" (SpendRules: "texto|TAG|0/1;…"). */
+  rulesRaw: string
+  /** Hasta cuándo (createdAt, ms) están revisados los movimientos; 0 = aún no se ha empezado. */
+  reviewedAt: number
+  /** Categorías (SpendTag) cuyo límite arrastra lo que sobra (o falta) al mes siguiente. */
+  rolloverTags: string[]
+  /** Avisar de cada gasto de más de este importe (0 = no avisar). */
+  largeAlert: number
+  /** Cuentas que no cuentan para el patrimonio. */
+  hiddenAccounts: number[]
+  /** Estado de cada acción de "Tu plan": id → 'done' | 'doing' | 'dismissed'. */
+  actionStates: Record<string, string>
+  /** Tamaño de la letra (1 = normal). */
+  fontScale: number
+  /** Lecciones de "Aprende" acertadas. */
+  lessonsDone: string[]
+  /** Bandeja de avisos (Notices: "mstítulotexto" por línea, el más nuevo primero). */
+  noticesRaw: string
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -259,4 +300,24 @@ export const DEFAULT_SETTINGS: Settings = {
   pinHash: '',
   pinSalt: '',
   theme: 'system',
+  visitsRaw: '',
+  milkSpent: 0,
+  owned: [],
+  style: 'style_pop',
+  appIcon: 'icon_clasico',
+  petHealth: 80,
+  petDay: 0,
+  forecastRaw: '',
+  forecastTarget: 0,
+  forecastRawB: '',
+  hiddenIds: [],
+  rulesRaw: '',
+  reviewedAt: 0,
+  rolloverTags: [],
+  largeAlert: 0,
+  hiddenAccounts: [],
+  actionStates: {},
+  fontScale: 1,
+  lessonsDone: [],
+  noticesRaw: '',
 }

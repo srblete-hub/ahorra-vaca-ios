@@ -119,6 +119,9 @@ export function accountTypeIcon(t: AccountType): string {
     case 'FUND': return 'pie'
     case 'OTHER': return 'wallet'
     case 'DEBT': return 'creditCard'
+    case 'PROPERTY': return 'home'
+    case 'VEHICLE': return 'car'
+    case 'VALUABLES': return 'diamond'
   }
 }
 

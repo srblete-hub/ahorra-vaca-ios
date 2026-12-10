@@ -1,11 +1,13 @@
-// "En el banco" (la tarjeta tinta de arriba) y la tarjeta de primeros pasos (HomeScreen.kt + NowWidgets.kt).
+// "En el banco" (como el saldo de Aave: etiqueta, número enorme y centrado, barras del gasto diario) y la tarjeta de primeros pasos
+// (HomeScreen.kt + NowWidgets.kt, Android e44e4e2).
 import type { Account, NetWorthSnapshot } from '../../../data/models'
 import { today as todayDate, todayEpoch, toEpochDay } from '../../../data/dates'
-import type { Wealth } from '../../../domain'
-import { isDebt, isSaving } from '../../../domain'
+import type { FinanceData, Wealth } from '../../../domain'
+import { isAsset, isDebt, isSaving } from '../../../domain'
 import { AnimatedAmount, SERIES_COLORS, SpottedCard, StackedBar, useMoney } from '../../components'
 import { Icon } from '../../icons'
 import { useNav } from '../../nav'
+import { DailySpendBars } from './bars'
 import { AVAILABLE_COLOR, INVESTED_COLOR, MintCard, Overline, SAVINGS_COLOR, Tile } from './shared'
 
 /** Patrimonio de hoy comparado con la foto más antigua de este mes (o la última del mes pasado). */
@@ -18,31 +20,36 @@ export function changeThisMonth(snapshots: NetWorthSnapshot[], total: number): n
   return base ? total - base.total : null
 }
 
-export function BankHero({ wealth, accounts, snapshots, todayLeft, othersHeld, othersWhat }: {
+export function BankHero({ wealth, accounts, snapshots, todayLeft, othersHeld, othersWhat, data }: {
   wealth: Wealth; accounts: Account[]; snapshots: NetWorthSnapshot[]; todayLeft: number | null
+  /** Para las barras de lo gastado cada día. */
+  data: FinanceData
   /** Dinero de otros que está en tu banco (OthersMoney): se ve, pero no cuenta para gastar. */
   othersHeld: number; othersWhat: string | null
 }) {
   const nav = useNav()
   const m = useMoney()
-  const bank = accounts.filter((a) => !isSaving(a) && !isDebt(a))
+  const bank = accounts.filter((a) => !isSaving(a) && !isDebt(a) && !isAsset(a))
   const change = changeThisMonth(snapshots, wealth.total)
   return (
     <SpottedCard>
-      <div className="muted" style={{ fontSize: 18 }}>En el banco</div>
+      <div className="hm-bank-chip"><Icon name="accountBalance" size={16} style={{ color: 'var(--data)' }} />En el banco</div>
       <div style={{ height: 8 }} />
-      <AnimatedAmount value={wealth.available} size={heroSize(m.fmt(wealth.available))} />
+      <div className="hm-bank-num"><AnimatedAmount value={wealth.available} size={heroSize(m.fmt(wealth.available))} /></div>
       {othersHeld >= 0.01 && (
         <div className="muted" style={{ fontSize: 14 }}>
           {`${m.fmt(othersHeld)} son de otros` + (othersWhat ? ` · ${othersWhat}` : '') + ' (no cuentan para gastar)'}
         </div>
       )}
       {todayLeft != null && (
-        <div className={`hm-today-pill ${todayLeft >= 0 ? '' : 'over'}`}>
+        <div className="hm-today" style={{ color: todayLeft >= 0 ? 'var(--gain)' : 'var(--loss)' }}>
           {todayLeft >= 0 ? `Hoy te quedan ${m.fmt(todayLeft)}` : `Hoy te has pasado ${m.fmt(-todayLeft)}`}
         </div>
       )}
-      <div style={{ height: 16 }} />
+      {/* Barras de lo gastado cada día (como las de Aave): toca una para ver ese día. */}
+      <div style={{ height: 24 }} />
+      <DailySpendBars d={data} />
+      <div style={{ height: 24 }} />
       <StackedBar slices={bank.map((a, i) => ({ value: a.balance, color: SERIES_COLORS[i % SERIES_COLORS.length], label: a.name }))} height={12} />
       <div style={{ height: 16 }} />
       <AddOnRow label="+ Ahorrado" value={wealth.savings} color={SAVINGS_COLOR} onClick={() => nav.setTab('WEALTH')} />
@@ -64,8 +71,8 @@ export function BankHero({ wealth, accounts, snapshots, todayLeft, othersHeld, o
   )
 }
 
-/** Tamaño del importe grande para que quepa a 375 px ("123.456,78 €" no cabe a 48). */
-function heroSize(text: string) { return text.length > 13 ? 32 : text.length > 11 ? 40 : 48 }
+/** 56 como en Android; más pequeño si no cabe a 375 px ("123.456,78 €"). */
+function heroSize(text: string) { return text.length > 13 ? 36 : text.length > 11 ? 44 : text.length > 9 ? 52 : 56 }
 
 /** "+ Ahorrado 9.140 €": lo que se suma al dinero del banco. */
 function AddOnRow({ label, value, color, onClick }: { label: string; value: number; color: string; onClick: () => void }) {

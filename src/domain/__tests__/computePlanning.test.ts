@@ -68,4 +68,20 @@ describe('computePlanning', () => {
     expect(again.fresh.length).toBe(0)
     expect(Object.keys(again.patch).length).toBe(0)
   })
+
+  it('oculta gastos (a mano o por regla), aplica el arrastre y saca cuentas del patrimonio (novedades e44e4e2)', () => {
+    const db = sampleDb()
+    db.expenses.push(exp(34, 2, 40.0, 'Zara', ed(ld(2026, 10, 12)), { tag: 'CLOTHES', accountId: 1 }))
+    db.settings = {
+      ...db.settings, hiddenIds: [32], rulesRaw: 'mercadona||1', tagLimitsRaw: 'CLOTHES:100:M', rolloverTags: ['CLOTHES'], hiddenAccounts: [2],
+    }
+    const p = computePlanning(db, today)
+    expect(p.data.expenses.map((e) => e.id).sort()).toEqual([30, 34])
+    expect(p.limits.CLOTHES!.monthly).toBeCloseTo(160.0, 2) // 100 + (100 − 40) que sobraron en octubre
+    expect(p.wealth.savings).toBeCloseTo(0, 3) // Robinhood fuera del patrimonio
+    // Vuelve a la normalidad con los ajustes por defecto.
+    const q = computePlanning(sampleDb(), today)
+    expect(q.data.expenses.length).toBe(4)
+    expect(q.wealth.savings).toBeCloseTo(4000.0, 3)
+  })
 })

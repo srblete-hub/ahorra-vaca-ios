@@ -1,41 +1,72 @@
-/* Tema "Ahorra, vaca" (igual que ui/Theme.kt). Regla de los 8 puntos. */
+/* Letras libres (OFL), dentro de la app: funcionan sin conexión (WKWebView). Solo el juego "latin" (español, €). */
+@import '@fontsource/instrument-serif/latin-400.css';
+@import '@fontsource/instrument-serif/latin-400-italic.css';
+@import '@fontsource/inter/latin-400.css';
+@import '@fontsource/inter/latin-500.css';
+@import '@fontsource/inter/latin-600.css';
+@import '@fontsource/inter/latin-700.css';
+@import '@fontsource/inter/latin-800.css';
+@import '@fontsource/jetbrains-mono/latin-400.css';
+@import '@fontsource/jetbrains-mono/latin-500.css';
+
+/*
+ * Tema "Ahorra, vaca" (igual que ui/Theme.kt · CaudalTheme(style)). Regla de los 8 puntos.
+ * Estilos (ids de la tienda, `Shop`): <html data-style="style_pop|style_lavanda|style_prado|style_chicle|style_limon|style_noche">
+ * y data-theme="light|dark" (el modo ya resuelto). Los lo pone applyStyle() de components.tsx.
+ * Por defecto (sin atributos): Cielo, el oscuro tipo Origin.
+ */
 :root {
-  --ink: #17150F;
-  --muted: #7C7566;
-  --line: #E7DFCF;
-  --chip: #EDE6D6;
-  --brand: #2E6B3F;
-  --brand-deep: #1F4D2C;
-  --on-brand: #FFFDF8;
-  --card: #FFFDF8;
-  --card-2: #F1EADC;
-  --bg-top: #E8EEDF;
-  --bg: #F3F1E8;
-  --gain: #2E6B3F;
-  --loss: #C2415C;
-  --debt: #B7791F;
-  --card-border: rgba(23, 21, 15, 0.06);
-  --glass: rgba(255, 253, 248, 0.92);
-  --shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-  /* Marca (no cambian con el tema) */
-  --leche: #F6F1E6;
-  --tinta: #17150F;
-  --prado: #2E6B3F;
-  --prado-oscuro: #1F4D2C;
-  --pasto: #DCEBD3;
-  --ubre: #E0607A;
-  --ubre-fuerte: #C2415C;
-  --ubre-suave: #FBE3E8;
-  --heno: #E9B949;
-  --mancha: #2B2820;
-  --font: 'Bricolage Grotesque', -apple-system, system-ui, 'Segoe UI', Roboto, sans-serif;
+  /* ---- Cielo (OriginPalette): casi negro, tarjetas con borde fino, azul para los datos, verde para lo que entra ---- */
+  --bg: #0A0A0B;
+  --card: #151517;
+  --ink: #F4F4F5;
+  --muted: #8B8B93;
+  --line: #26262B;
+  --chip: #1E1E22;
+  --brand: #F4F4F5;          /* botones: píldora blanca */
+  --on-brand: #0A0A0B;
+  --brand-deep: #D4D4D8;
+  --accent: #4F8CFF;         /* acento del estilo (enlaces, foco, interruptores) */
+  --data: #4F8CFF;           /* azul de los datos (Vaca.Prado): no cambia con el estilo */
+  --card-2: #111113;         /* mintDeep: parte baja de la tarjeta principal */
+  --glow: #0A0A0B;           /* brillo suave arriba a la izquierda del fondo */
+  --bg-top: #0A0A0B;
+  --gain: #3CCB7F;
+  --loss: #F87171;
+  --debt: #FBBF24;
+  --card-border: #26262B;
+  --glass: rgba(21, 21, 23, 0.94);
+  /* Cápsula de cristal (HeaderPill): tinta al 8 % con borde al 16 %. */
+  --capsule: color-mix(in srgb, var(--ink) 8%, transparent);
+  --capsule-border: color-mix(in srgb, var(--ink) 16%, transparent);
+  --shadow: none;
+  /* Barra de abajo (BottomBar): oscura con borde fino; pastilla azul al 30 %. */
+  --bar: #151517;
+  --bar-edge: #26262B;
+  --bar-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --bar-idle: rgba(244, 244, 245, 0.6);
+  --bar-on: #FFFFFF;
+  --bar-label-on: #F4F4F5;
+  --bar-indicator: rgba(79, 140, 255, 0.3);
+  /* Marca (Brand.kt · object Vaca): no cambian con el estilo. */
+  --leche: #F4F4F5;
+  --tinta: #0A0A0B;
+  --prado: #4F8CFF;
+  --prado-oscuro: #A9C8FF;
+  --pasto: #172540;
+  --ubre: #FF8FA3;
+  --ubre-fuerte: #F87171;
+  --ubre-suave: #3A1A20;
+  --heno: #F5C542;
+  --mancha: #1F1F22;
+  /* Letras: Inter (texto), Instrument Serif (titulares), JetBrains Mono (etiquetas). */
+  --font: 'Inter', -apple-system, system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-serif: 'Instrument Serif', 'New York', Georgia, 'Times New Roman', serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
-  /* Barra de abajo: tinta sólida (en oscuro, un poco más clara para separarse del fondo). */
-  --bar: #17150F;
-  --bar-edge: transparent;
   /* Movimiento (Motion.kt): pulsar 120 ms, entrar 220, salir 160 (salir siempre más rápido), muelles sin rebote. */
   --press-ms: 120ms;
   --enter-ms: 220ms;
@@ -44,21 +75,46 @@
   --ease-enter: cubic-bezier(0.2, 0, 0, 1);      /* desacelera: lo que entra */
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);       /* acelera: lo que sale */
   --ease-settle: cubic-bezier(0.22, 1, 0.36, 1); /* muelle crítico (dampingRatio 1, StiffnessMediumLow) */
+  color-scheme: dark;
+}
+
+/* ---- Noche (DarkPalette): oscuro siempre, morado casi negro con lima/lavanda ---- */
+:root[data-style='style_noche'] {
+  --bg: #0B0A12; --card: #17151F; --ink: #F5F4FA; --muted: #9A97A8; --line: #2A2735; --chip: #221F2C;
+  --brand: #A99CFF; --on-brand: #0B0A12; --brand-deep: #8B7CFF; --accent: #A99CFF; --card-2: #13111A;
+  --glow: #0B0A12; --bg-top: #0B0A12; --gain: #4ADE80; --loss: #FF7F9A; --debt: #F5C542;
+  --card-border: transparent; --glass: rgba(23, 21, 31, 0.92);
+  --bar: #17151F; --bar-edge: #2A2735;
+}
+
+/* ---- Estilos claros: solo si el modo resuelto es claro (con el móvil en oscuro, Android pinta Cielo) ---- */
+:root[data-theme='light'][data-style='style_lavanda'],
+:root[data-theme='light'][data-style='style_chicle'],
+:root[data-theme='light'][data-style='style_limon'],
+:root[data-theme='light'][data-style='style_prado'] {
+  /* LightPalette (Lavanda): blanco, contenedores gris muy claro, botones lavanda. */
+  --bg: #FFFFFF; --card: #F5F5F7; --ink: #0E0E10; --muted: #8E8E93; --line: #EBEBEF; --chip: #EFEFF3;
+  --brand: #8B7CFF; --on-brand: #FFFFFF; --brand-deep: #7B6CF6; --accent: #7B6CF6; --card-2: #EFEFF3;
+  --glow: #FFFFFF; --bg-top: #FFFFFF; --gain: #1FAF5A; --loss: #E5486A; --debt: #E08A1E;
+  --card-border: transparent; --glass: rgba(255, 255, 255, 0.95);
+  --bar: #FFFFFF; --bar-edge: #EBEBEF; --bar-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  --bar-idle: #8E8E93; --bar-on: #4F8CFF; --bar-label-on: #0A0A0B; --bar-indicator: #172540;
   color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    --ink: #F6F1E6; --muted: #A39C8C; --line: #34302A; --chip: #2B2822; --brand: #8FC79A; --brand-deep: #6FA77A;
-    --on-brand: #12110D; --card: #1E1C17; --card-2: #191712; --bg-top: #16150F; --bg: #12110D; --gain: #8FC79A;
-    --loss: #F08AA0; --debt: #E9B949; --card-border: rgba(246, 241, 230, 0.14); --glass: rgba(30, 28, 23, 0.88);
-    --shadow: none; color-scheme: dark; --bar: #302C24; --bar-edge: rgba(246, 241, 230, 0.12);
-  }
+:root[data-theme='light'][data-style='style_chicle'] {
+  --bg: #FFF0F7; --chip: #FFDDEE; --line: #F8D2E4; --accent: #E0356F; --card-2: #FFE4F1; --glow: #FFD6EE; --bg-top: #FFD6EE;
+  --bar-edge: #F8D2E4;
 }
-:root[data-theme='dark'] {
-  --ink: #F6F1E6; --muted: #A39C8C; --line: #34302A; --chip: #2B2822; --brand: #8FC79A; --brand-deep: #6FA77A;
-  --on-brand: #12110D; --card: #1E1C17; --card-2: #191712; --bg-top: #16150F; --bg: #12110D; --gain: #8FC79A;
-  --loss: #F08AA0; --debt: #E9B949; --card-border: rgba(246, 241, 230, 0.14); --glass: rgba(30, 28, 23, 0.88);
-  --shadow: none; color-scheme: dark; --bar: #302C24; --bar-edge: rgba(246, 241, 230, 0.12);
+:root[data-theme='light'][data-style='style_limon'] {
+  --bg: #FFFBE0; --chip: #FFF2B0; --line: #F2E7AE; --card-2: #FFF5C4; --glow: #FFF29A; --bg-top: #FFF29A;
+  --bar-edge: #F2E7AE;
+}
+:root[data-theme='light'][data-style='style_prado'] {
+  /* PradoPalette: crema y verde, el estilo de antes. */
+  --bg: #F6F1E6; --card: #FFFDF8; --ink: #17150F; --muted: #7C7566; --line: #E7DFCF; --chip: #EDE6D6;
+  --brand: #2E6B3F; --on-brand: #FFFDF8; --brand-deep: #1F4D2C; --accent: #2E6B3F; --card-2: #F1EADC;
+  --glow: #DCEBD3; --bg-top: #DCEBD3; --gain: #2E6B3F; --loss: #C2415C; --debt: #B7791F;
+  --glass: rgba(255, 253, 248, 0.92); --bar-edge: #E7DFCF;
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -72,34 +128,57 @@ body {
   touch-action: manipulation;
   overscroll-behavior: none;
   font-family: var(--font);
+  font-synthesis: none;
+  letter-spacing: -0.006em;
+  -webkit-font-smoothing: antialiased;
   color: var(--ink);
-  background: linear-gradient(180deg, var(--bg-top) 0, var(--bg) 480px) var(--bg);
+  /* Fondo (appBackground): liso con un brillo suave arriba a la izquierda. */
+  background: radial-gradient(circle at 0 0, color-mix(in srgb, var(--glow) 72%, transparent) 0, transparent 900px) var(--bg);
   background-attachment: fixed;
   min-height: 100dvh;
   font-size: 16px;
   line-height: 1.35;
   overscroll-behavior-y: none;
 }
-button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+button { font: inherit; letter-spacing: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
 input, select, textarea { font: inherit; color: inherit; font-size: 16px; /* evita el zoom de iOS */ -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 img, svg { -webkit-user-drag: none; }
-a { color: var(--brand); }
+a { color: var(--accent); }
 h1, h2, h3, p { margin: 0; }
 .num { font-variant-numeric: tabular-nums; }
 
+/* ---------- Letras ---------- */
+/* Titulares en serif (SerifDisplay): un solo grosor; <em>/<i> dentro, en cursiva para resaltar. */
+.serif { font-family: var(--font-serif); font-weight: 400; letter-spacing: -0.012em; font-synthesis: none; }
+.serif em, .serif i, em.serif, i.serif { font-family: var(--font-serif); font-style: italic; font-weight: 400; }
+.serif b, .serif strong { font-weight: 400; }
+.serif-xl { font-family: var(--font-serif); font-weight: 400; font-size: 36px; line-height: 40px; letter-spacing: -0.011em; }
+.serif-lg { font-family: var(--font-serif); font-weight: 400; font-size: 26px; line-height: 30px; letter-spacing: -0.01em; }
+.serif-md { font-family: var(--font-serif); font-weight: 400; font-size: 20px; line-height: 24px; }
+/* Etiqueta de máquina (OverlineStyle): JetBrains Mono 11, mayúsculas, muy espaciada. */
+.mono-label { font-family: var(--font-mono); font-size: 11px; font-weight: 500; letter-spacing: 1.6px; text-transform: uppercase; line-height: 16px; color: var(--muted); }
+.mono { font-family: var(--font-mono); }
+/* Texto blanco sobre el cielo de Inicio. */
+.on-sky { color: #FFFFFF; --ink: #FFFFFF; --muted: rgba(255, 255, 255, 0.75); --capsule: rgba(255, 255, 255, 0.08); --capsule-border: rgba(255, 255, 255, 0.16); }
+
 /* ---------- Estructura ---------- */
-.app { max-width: 560px; margin: 0 auto; min-height: 100dvh; position: relative; }
+/* overflow-x: clip: nunca hay desplazamiento lateral (iPhone de 375 px) y no rompe position: sticky. */
+.app { max-width: 560px; margin: 0 auto; min-height: 100dvh; position: relative; overflow-x: clip; }
 /* Cambio de pestaña: fundido (Crossfade de ENTER_MS). Solo opacidad: no crea bloque contenedor para lo fijo. */
 .tab-view { animation: tab-in var(--enter-ms) var(--ease-enter); }
 @keyframes tab-in { from { opacity: 0; } to { opacity: 1; } }
 .screen { padding: calc(var(--safe-top) + 16px) calc(var(--safe-right) + 16px) calc(var(--safe-bottom) + 120px) calc(var(--safe-left) + 16px); display: flex; flex-direction: column; gap: 16px; }
 .screen-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding-top: 8px; }
-.big-title { font-size: 40px; font-weight: 800; letter-spacing: -0.04em; line-height: 1.05; overflow-wrap: anywhere; }
-.title { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+/* Título de pestaña (ScreenTitle · headlineMedium): serif 40/44, como Origin. */
+.big-title { font-family: var(--font-serif); font-size: 40px; font-weight: 400; letter-spacing: -0.0125em; line-height: 44px; overflow-wrap: anywhere; font-synthesis: none; }
+.big-title em, .big-title i { font-style: italic; }
+/* titleLarge: Inter semibold. */
+.title { font-size: 22px; font-weight: 600; letter-spacing: -0.014em; line-height: 28px; }
 .subtitle { font-size: 15px; color: var(--muted); }
-.section-label { font-size: 22px; color: var(--muted); font-weight: 500; margin: 8px 4px 0; }
-/* Etiqueta pequeña encima de un dato (Overline): minúscula normal y sin espaciar, nada de MAYÚSCULAS espaciadas. */
-.overline { font-size: 14px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--muted); }
+/* Título de sección (SectionTitle): letra de máquina, mayúsculas y espaciada. */
+.section-label { font-family: var(--font-mono); font-size: 12px; line-height: 16px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--muted); font-weight: 500; margin: 8px 4px 0; }
+/* Etiqueta pequeña encima de un dato (Overline = OverlineStyle). */
+.overline { font-family: var(--font-mono); font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: 1.6px; text-transform: uppercase; color: var(--muted); }
 .muted { color: var(--muted); }
 .small { font-size: 14px; }
 .tiny { font-size: 12px; }
@@ -120,14 +199,36 @@ h1, h2, h3, p { margin: 0; }
 .card.tight { padding: 16px; }
 .card.chip { background: var(--chip); border: 0; box-shadow: none; }
 .card.brand { background: var(--brand); color: var(--on-brand); border: 0; }
-.card.ink { background: var(--tinta); color: var(--leche); border: 0; }
+.card.ink { background: var(--tinta); color: var(--leche); border: 1px solid var(--line); }
+/* Cristal (PlanGlassCard): blanco al 14 % con borde al 28 %, sobre el cielo. `.inner`: la caja de dentro. */
+.glass-card { position: relative; border-radius: 24px; padding: 20px; color: #FFFFFF; background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.28);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2); --ink: #FFFFFF; --muted: rgba(255, 255, 255, 0.75); }
+.glass-card.inner { border-radius: 16px; padding: 16px; background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.2); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.glass-card .overline, .glass-card .mono-label { color: rgba(255, 255, 255, 0.7); }
+.glass-card.clickable { cursor: pointer; transition: transform var(--press-ms) var(--ease-enter); }
+.glass-card.clickable:active { transform: scale(0.98); }
+.glass-detail { margin-top: 4px; font-size: 13px; line-height: 18px; color: rgba(255, 255, 255, 0.8); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.glass-link { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: #FFFFFF; }
+
+/* ---------- Cielo de Inicio (SkyBackdrop): azul con nubes suaves que se funde con el fondo; queda quieto detrás ---------- */
+.sky { position: fixed; top: 0; left: 0; right: 0; height: calc(var(--safe-top) + 620px); z-index: -1; pointer-events: none; overflow: hidden;
+  background: linear-gradient(180deg, #2F6FD0 0%, #6FA8E8 45%, #3A5E93 75%, var(--bg) 100%); }
+.sky .cloud { position: absolute; left: -45%; width: var(--w, 70%); aspect-ratio: 1 / 0.36; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 100%);
+  animation: cloud-drift var(--dur, 60s) linear infinite; animation-delay: var(--delay, 0s); will-change: transform; }
+.sky .cloud::after { content: ''; position: absolute; left: 40%; top: -22%; width: 55%; height: 83%; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0) 100%); }
+@keyframes cloud-drift { from { transform: translateX(0); } to { transform: translateX(190vw); } }
 /* Pulsables (Modifier.pressable): se hunden al instante al tocar y vuelven al soltar. Solo transform. */
 .card.clickable, .btn, .list-item.clickable, .pill, .icon-btn, .pressable, .spotted.clickable { transition: transform var(--press-ms) var(--ease-enter); }
 .card.clickable { cursor: pointer; }
 .card.clickable:active, .pressable:active, .spotted.clickable:active { transform: scale(0.98); }
 .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-.spotted { position: relative; overflow: hidden; border-radius: 32px; background: var(--tinta); color: var(--leche); padding: 24px; }
-.spotted > svg.spots { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* SpottedCard (Brand.kt, estilo Origin): ya no es una tarjeta tinta con manchas, solo un bloque con aire arriba y abajo. */
+.spotted { position: relative; padding: 8px 0; color: var(--ink); }
+.spotted > svg.spots { display: none; }
+/* Las manchas sueltas (<Spots/>) siguen disponibles dentro de cualquier caja con position: relative. */
+svg.spots { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .spotted.clickable { cursor: pointer; }
 /* Manchas que se mueven: cada una deriva unos puntos, gira un pelo y se estira, muy despacio (ciclo de 18 s). */
 svg.spots path { transform-box: fill-box; transform-origin: center; animation: spot-drift 18s ease-in-out infinite; }
@@ -145,10 +246,6 @@ svg.spots.still path { animation: none; }
   100% { transform: translate(0, 3px) rotate(0deg) scale(1.03, 0.976); }
 }
 .spotted > .content { position: relative; }
-.spotted .muted { color: rgba(246, 241, 230, 0.7); }
-.spotted .gain { color: #8FC79A; }
-.spotted .loss { color: #F08AA0; }
-.spotted .divider { background: rgba(246, 241, 230, 0.14); }
 .divider { height: 1px; background: var(--line); margin: 8px 0; border: 0; }
 
 /* ---------- Listas ---------- */
@@ -169,42 +266,62 @@ svg.spots.still path { animation: none; }
 .ico.sm svg { width: 20px; height: 20px; }
 
 /* ---------- Botones ---------- */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 56px; padding: 0 24px; border-radius: 999px; background: var(--brand); color: var(--on-brand); font-weight: 700; font-size: 17px; width: 100%; }
+/* BrandButton: píldora de 56 (blanca en Cielo), texto titleSmall semibold. */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 56px; padding: 0 24px; border-radius: 999px; background: var(--brand); color: var(--on-brand); font-weight: 600; font-size: 16px; letter-spacing: -0.006em; width: 100%; }
 .btn:active:not(:disabled) { transform: scale(0.98); }
 .btn.small:active:not(:disabled) { transform: scale(0.94); }
 .btn:disabled { opacity: 0.4; cursor: default; }
-.btn.secondary { background: var(--chip); color: var(--ink); }
+.btn.secondary { background: var(--chip); color: var(--ink); border: 1px solid var(--line); }
+.btn.outline { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+.btn.data { background: var(--data); color: #FFFFFF; }
 .btn.danger { background: transparent; color: var(--loss); }
-.btn.ghost { background: transparent; color: var(--brand); }
+.btn.ghost { background: transparent; color: var(--accent); }
 .btn.small { height: 40px; padding: 0 16px; font-size: 15px; width: auto; }
 .btn.inline { width: auto; }
-.link-btn { color: var(--brand); font-weight: 700; font-size: 16px; padding: 8px 0; }
+.link-btn { color: var(--accent); font-weight: 600; font-size: 16px; padding: 8px 0; }
 .icon-btn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; }
 .icon-btn:active { background: var(--chip); transform: scale(0.9); }
 .icon-btn svg { width: 24px; height: 24px; }
-.icon-btn.filled { background: var(--card); box-shadow: var(--shadow); width: 48px; height: 48px; }
+/* RoundIconButton: círculo de 48 con borde fino. */
+.icon-btn.filled { background: var(--card); border: 1px solid var(--card-border); width: 48px; height: 48px; }
 
-/* Barra de acciones de la cabecera (ojo, +, noticias, ajustes) */
-.head-actions { display: flex; gap: 4px; background: var(--card); border-radius: 999px; padding: 8px 12px; box-shadow: var(--shadow); border: 1px solid var(--card-border); flex-shrink: 0; }
+/* Cápsula de cristal de la cabecera (HeaderPill): ojo, +, avisos, noticias, ajustes. Se ve el cielo o el fondo a través. */
+.head-actions { display: flex; align-items: center; gap: 2px; background: var(--capsule); border: 1px solid var(--capsule-border); border-radius: 999px; padding: 4px 8px; flex-shrink: 0;
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); color: var(--ink); }
 .head-actions .icon-btn { width: 40px; height: 40px; }
+.head-actions .icon-btn:active { background: var(--capsule); }
+/* Fila de arriba de cada pestaña: marca (opcional) a la izquierda y la cápsula a la derecha. */
+.head-top { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
+.head-top .head-brand { flex: 1; min-width: 0; font-family: var(--font-serif); font-size: 28px; line-height: 32px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 389px) {
+  .head-actions { padding: 4px 4px; gap: 0; }
+  .head-actions .icon-btn { width: 36px; height: 36px; }
+  .head-actions .icon-btn svg { width: 22px; height: 22px; }
+  .head-top .head-brand { font-size: 24px; }
+}
 
 /* ---------- Pastillas / segmentado ---------- */
 .pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: var(--chip); font-size: 14px; font-weight: 600; white-space: nowrap; }
 .pill.brand { background: var(--pasto); color: var(--prado-oscuro); }
 .pill.loss { background: var(--ubre-suave); color: var(--ubre-fuerte); }
-.pill.on { background: var(--ink); color: var(--card); }
+.pill.on { background: var(--ink); color: var(--bg); }
+.pill.outline { background: transparent; border: 1px solid var(--line); }
+.pill.outline.on { background: var(--chip); color: var(--ink); border-color: color-mix(in srgb, var(--muted) 50%, transparent); }
 .chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
 .chips::-webkit-scrollbar { display: none; }
 .chips .pill { cursor: pointer; }
 button.pill:active { transform: scale(0.94); }
-.segmented { display: flex; background: var(--chip); border-radius: 999px; padding: 4px; gap: 4px; }
-.segmented button { flex: 1; min-width: 0; height: 44px; padding: 0 6px; border-radius: 999px; color: var(--muted); font-weight: 500; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.segmented button.on { background: var(--card); color: var(--ink); font-weight: 700; box-shadow: var(--shadow); }
-.segmented button { transition: background-color var(--press-ms) linear, color var(--press-ms) linear; }
+/* Segmented (como Origin): pestañas en píldora con contorno; la elegida, rellena de chip con borde más visible. */
+.segmented { display: flex; gap: 8px; min-width: 0; }
+.segmented button { flex: 1; min-width: 0; height: 40px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-weight: 500; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.segmented button.on { background: var(--chip); color: var(--ink); font-weight: 600; border-color: color-mix(in srgb, var(--muted) 50%, transparent); }
+.segmented button { transition: background-color var(--press-ms) linear, color var(--press-ms) linear, border-color var(--press-ms) linear; }
+/* Muchas opciones en poco sitio (p. ej. Semana · Mes · 3M · 6M · 1A · Todo): menos hueco. */
+@media (max-width: 389px) { .segmented { gap: 4px; } .segmented button { font-size: 13px; padding: 0 4px; } }
 
 /* ---------- Formularios ---------- */
 .field { display: flex; flex-direction: column; background: var(--chip); border-radius: 16px; padding: 10px 16px; gap: 2px; border: 2px solid transparent; }
-.field:focus-within { border-color: var(--brand); }
+.field:focus-within { border-color: var(--accent); }
 .field label { font-size: 13px; color: var(--muted); }
 .field input, .field select, .field textarea { border: 0; background: transparent; outline: none; padding: 2px 0; width: 100%; min-height: 28px; font-size: 17px; }
 .field select { -webkit-appearance: none; appearance: none; }
@@ -216,41 +333,43 @@ button.pill:active { transform: scale(0.94); }
 .switch-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; min-height: 48px; cursor: pointer; }
 .switch { width: 52px; height: 32px; border-radius: 999px; background: var(--line); position: relative; transition: background 0.15s; flex-shrink: 0; }
 .switch::after { content: ''; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform 0.18s cubic-bezier(.2,.8,.2,1); box-shadow: 0 1px 3px rgba(0,0,0,.2); }
-.switch.on { background: var(--brand); }
+.switch.on { background: var(--accent); }
 .switch.on::after { transform: translateX(20px); }
-input[type='range'] { width: 100%; accent-color: var(--brand); }
+input[type='range'] { width: 100%; accent-color: var(--accent); }
 
 /* ---------- Barra de pestañas (MainScreen.kt · BottomBar) ----------
-   Una pieza sólida de tinta que flota sobre un degradado del fondo (lo que pasa por debajo se desvanece),
-   iconos de una sola familia (contorno / relleno al elegir) y una pastilla de pasto que se desliza. */
+   Una pieza que flota sobre un degradado del fondo (lo que pasa por debajo se desvanece): oscura con borde fino
+   en los estilos oscuros (pastilla azul al 30 %, icono blanco) y blanca en los claros (pastilla azul noche, icono azul).
+   Iconos de una sola familia (contorno / relleno al elegir) y la pastilla se desliza con un muelle sin rebote. */
 .tabbar-wrap { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; pointer-events: none;
   padding: 24px calc(var(--safe-right) + 16px) calc(var(--safe-bottom) + 8px) calc(var(--safe-left) + 16px);
   background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 0%, transparent) 0%, color-mix(in srgb, var(--bg) 92%, transparent) 45%, var(--bg) 100%); }
 .tabbar { pointer-events: auto; position: relative; max-width: 528px; margin: 0 auto; height: 64px; padding: 0 4px; display: flex;
-  background: var(--bar); border-radius: 32px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2); border: 1px solid var(--bar-edge); }
-.tabbar .tab-indicator { position: absolute; top: 6px; left: 0; width: 56px; height: 32px; border-radius: 999px; background: var(--pasto);
+  background: var(--bar); border-radius: 32px; box-shadow: var(--bar-shadow); border: 1px solid var(--bar-edge); }
+.tabbar .tab-indicator { position: absolute; top: 6px; left: 0; width: 56px; height: 32px; border-radius: 999px; background: var(--bar-indicator);
   transition: transform var(--settle-ms) var(--ease-settle); will-change: transform; pointer-events: none; }
 .tabbar .tab-indicator.no-anim { transition: none; }
 .tabbar button { position: relative; flex: 1 1 0; min-width: max-content; display: flex; flex-direction: column; align-items: center; padding: 6px 0 0;
-  color: rgba(246, 241, 230, 0.72); font-size: 12px; line-height: 16px; letter-spacing: -0.01em; font-weight: 400; white-space: nowrap; }
+  color: var(--bar-idle); font-size: 12px; line-height: 16px; letter-spacing: -0.01em; font-weight: 400; white-space: nowrap; }
 .tabbar button .tab-ico { width: 56px; height: 32px; display: grid; place-items: center; transition: transform var(--press-ms) var(--ease-enter), color 180ms linear; }
 .tabbar button:active .tab-ico { transform: scale(0.92); }
 .tabbar button svg { width: 24px; height: 24px; }
-.tabbar button .tab-label { margin-top: 4px; padding: 0 2px; }
-.tabbar button.on { color: var(--leche); font-weight: 500; }
-.tabbar button.on .tab-ico { color: var(--prado); }
-.tabbar .avatar-mini { width: 24px; height: 24px; border-radius: 50%; background: var(--prado); color: var(--leche); display: grid; place-items: center; font-size: 11px; font-weight: 800; overflow: hidden; }
-.tabbar button.on .avatar-mini { box-shadow: 0 0 0 2px var(--prado); }
+.tabbar button .tab-label { margin-top: 4px; padding: 0 2px; max-width: 100%; overflow: hidden; text-overflow: clip; }
+.tabbar button.on { color: var(--bar-label-on); font-weight: 500; }
+.tabbar button.on .tab-ico { color: var(--bar-on); }
+.tabbar .avatar-mini { width: 24px; height: 24px; border-radius: 50%; background: var(--gain); color: #FFFFFF; display: grid; place-items: center; font-size: 11px; font-weight: 700; overflow: hidden; }
+.tabbar button.on .avatar-mini { box-shadow: 0 0 0 2px var(--bar-on); }
 .tabbar .avatar-mini img { width: 100%; height: 100%; object-fit: cover; }
-@media (max-width: 359px) { .tabbar-wrap { padding-left: calc(var(--safe-left) + 8px); padding-right: calc(var(--safe-right) + 8px); } .tabbar button { font-size: 11px; } }
+@media (max-width: 389px) { .tabbar button { font-size: 11px; letter-spacing: -0.02em; } }
+@media (max-width: 359px) { .tabbar-wrap { padding-left: calc(var(--safe-left) + 8px); padding-right: calc(var(--safe-right) + 8px); } .tabbar button { font-size: 10px; } }
 
 /* ---------- Hojas (bottom sheet) y pantallas superpuestas ---------- */
 .scrim { position: fixed; inset: 0; background: rgba(10, 10, 8, 0.45); z-index: 50; animation: fade-in var(--enter-ms) var(--ease-enter) both; touch-action: none; }
-.sheet { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: 100%; max-width: 560px; max-height: calc(100dvh - var(--safe-top) - 24px); background: var(--card); border-radius: 32px 32px 0 0; z-index: 51; display: flex; flex-direction: column; animation: sheet-in calc(var(--enter-ms) + 60ms) var(--ease-enter) both; }
+.sheet { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: 100%; max-width: 560px; max-height: calc(100dvh - var(--safe-top) - 24px); background: var(--bg); border: 1px solid var(--line); border-bottom: 0; border-radius: 32px 32px 0 0; z-index: 51; display: flex; flex-direction: column; animation: sheet-in calc(var(--enter-ms) + 60ms) var(--ease-enter) both; }
 .sheet-grab { width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin: 8px auto 0; flex-shrink: 0; }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px 8px 24px; flex-shrink: 0; }
 .sheet-body { overflow-y: auto; padding: 8px 24px calc(var(--safe-bottom) + 24px); -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
-.overlay { position: fixed; inset: 0; z-index: 40; background: linear-gradient(180deg, var(--bg-top) 0, var(--bg) 480px) var(--bg); overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; animation: overlay-in var(--enter-ms) var(--ease-enter) both; }
+.overlay { position: fixed; inset: 0; z-index: 40; background: radial-gradient(circle at 0 0, color-mix(in srgb, var(--glow) 72%, transparent) 0, transparent 900px) var(--bg); overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; animation: overlay-in var(--enter-ms) var(--ease-enter) both; }
 .overlay-inner { max-width: 560px; margin: 0 auto; padding: calc(var(--safe-top) + 8px) calc(var(--safe-right) + 16px) calc(var(--safe-bottom) + 32px) calc(var(--safe-left) + 16px); display: flex; flex-direction: column; gap: 16px; }
 .overlay-head { display: flex; align-items: center; gap: 8px; min-height: 56px; position: sticky; top: 0; z-index: 2; }
 .overlay-head .title { flex: 1; }
@@ -274,9 +393,9 @@ input[type='range'] { width: 100%; accent-color: var(--brand); }
 
 /* ---------- Avisos ---------- */
 .toasts { position: fixed; left: 0; right: 0; bottom: calc(var(--safe-bottom) + 104px); display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 80; pointer-events: none; padding: 0 16px; }
-.toast { background: var(--tinta); color: var(--leche); padding: 12px 20px; border-radius: 16px; font-size: 15px; max-width: 520px; box-shadow: 0 8px 24px rgba(0,0,0,0.2); animation: toast-in var(--enter-ms) var(--ease-enter) both; }
+.toast { background: var(--ink); color: var(--bg); padding: 12px 20px; border-radius: 16px; font-size: 15px; max-width: 520px; box-shadow: 0 8px 24px rgba(0,0,0,0.2); animation: toast-in var(--enter-ms) var(--ease-enter) both; }
 @keyframes toast-in { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
-.dialog { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: calc(100% - 48px); max-width: 400px; background: var(--card); border-radius: 28px; padding: 24px; z-index: 91; display: flex; flex-direction: column; gap: 16px; }
+.dialog { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: calc(100% - 48px); max-width: 400px; background: var(--card); border: 1px solid var(--card-border); border-radius: 28px; padding: 24px; z-index: 91; display: flex; flex-direction: column; gap: 16px; }
 .dialog-scrim { z-index: 90; }
 .dialog { animation: dialog-in var(--enter-ms) var(--ease-enter) both; }
 .dialog.closing { animation: dialog-out var(--exit-ms) var(--ease-exit) both; pointer-events: none; }
@@ -290,7 +409,7 @@ input[type='range'] { width: 100%; accent-color: var(--brand); }
 .bar { height: 12px; border-radius: 999px; background: var(--chip); overflow: hidden; display: flex; gap: 4px; }
 .bar > span { display: block; height: 100%; border-radius: 999px; }
 .progress { height: 8px; border-radius: 999px; background: var(--chip); overflow: hidden; }
-.progress > span { display: block; height: 100%; background: var(--brand); border-radius: 999px; transition: width 0.4s ease; }
+.progress > span { display: block; height: 100%; background: var(--data); border-radius: 999px; transition: width 0.4s ease; }
 
 .empty { text-align: center; color: var(--muted); padding: 24px 8px; display: flex; flex-direction: column; gap: 12px; align-items: center; }
 .banner { display: flex; gap: 12px; align-items: center; padding: 16px; border-radius: 20px; background: var(--chip); }
@@ -299,12 +418,18 @@ input[type='range'] { width: 100%; accent-color: var(--brand); }
 .hscroll > * { scroll-snap-align: start; flex-shrink: 0; }
 
 /* ---------- Carga ---------- */
-.loading-card { height: 240px; border-radius: 24px; background: var(--chip); opacity: 0.6; animation: loading-pulse 1.4s ease-in-out infinite; }
+.loading-card { height: 240px; border-radius: 24px; background: var(--card); border: 1px solid var(--card-border); opacity: 0.6; animation: loading-pulse 1.4s ease-in-out infinite; }
 @keyframes loading-pulse { 0%, 100% { opacity: 0.6; } 50% { opacity: 0.35; } }
 
 /* ---------- Quitar animaciones (Motion.reduced): todo cambia sin moverse ---------- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
   svg.spots path, .loading-card { animation: none !important; }
+  /* El cielo queda quieto: cada nube en su sitio de reposo. */
+  .sky .cloud { animation: none !important; transform: translateX(var(--rest, 60vw)) !important; }
+  .glass-card.clickable:active { transform: none !important; }
   .card.clickable:active, .pressable:active, .spotted.clickable:active, .btn:active, .list-item.clickable:active, button.pill:active, .icon-btn:active, .tabbar button:active .tab-ico { transform: none !important; }
 }
+
+/* El cielo de Inicio (z-index -1) va por detrás del contenido pero por delante del fondo de la página. */
+.app { isolation: isolate; }

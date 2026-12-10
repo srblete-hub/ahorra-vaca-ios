@@ -56,7 +56,87 @@ function useExit(onClose: () => void): [closing: boolean, close: () => void] {
   return [closing, close]
 }
 
-export const SERIES_COLORS = ['#2E6B3F', '#E0607A', '#E9B949', '#6E9C7A', '#A07A52', '#F2A9B6', '#B7791F', '#9FC9A8']
+/** Colores fijos por tipo de patrimonio y por categoría (Theme.kt · SeriesColors, estilo Origin). */
+export const SERIES_COLORS = ['#4F8CFF', '#FF8FA3', '#F5C542', '#3CCB7F', '#8AB4FF', '#FF9F5A', '#B59CFF', '#2EC4C4']
+
+// ---------- Estilos (Theme.kt · CaudalTheme(style) y la tienda de leche, domain/VacaLife.kt · Shop) ----------
+
+/** Id de estilo, igual que en Android (Prefs `style`, clave "app_style"). */
+export type StyleId = 'style_pop' | 'style_lavanda' | 'style_prado' | 'style_chicle' | 'style_limon' | 'style_noche'
+/** El de por defecto: Cielo (Shop.DEFAULT_STYLE = "style_pop"). */
+export const DEFAULT_STYLE: StyleId = 'style_pop'
+
+export interface StyleInfo {
+  id: StyleId
+  /** Nombre en la tienda. */
+  nombre: string
+  descripcion: string
+  /** Precio en litros de leche (0 = gratis). */
+  precio: number
+  /** Claro (Lavanda, Prado, Chicle, Limón): con el móvil en oscuro se pinta Cielo, como en Android. */
+  light: boolean
+  /** Muestra para la tienda: fondo y acento (los de ShopItem), y tarjeta/tinta del estilo. */
+  bg: string
+  accent: string
+  card: string
+  ink: string
+}
+
+/** Los estilos, en el orden de la tienda. */
+export const STYLES: readonly StyleInfo[] = [
+  { id: 'style_pop', nombre: 'Cielo', descripcion: 'Oscuro con cielo azul y letra serif (el de por defecto)', precio: 0, light: false, bg: '#0A0A0B', accent: '#4F8CFF', card: '#151517', ink: '#F4F4F5' },
+  { id: 'style_lavanda', nombre: 'Lavanda', descripcion: 'Blanco y lavanda, en claro', precio: 0, light: true, bg: '#FFFFFF', accent: '#7B6CF6', card: '#F5F5F7', ink: '#0E0E10' },
+  { id: 'style_prado', nombre: 'Prado', descripcion: 'Crema y verde, el estilo de antes', precio: 15, light: true, bg: '#F6F1E6', accent: '#2E6B3F', card: '#FFFDF8', ink: '#17150F' },
+  { id: 'style_chicle', nombre: 'Chicle', descripcion: 'Todo en rosa', precio: 20, light: true, bg: '#FFF0F7', accent: '#E0356F', card: '#F5F5F7', ink: '#0E0E10' },
+  { id: 'style_limon', nombre: 'Limón', descripcion: 'Amarillo de verano', precio: 20, light: true, bg: '#FFFBE0', accent: '#141414', card: '#F5F5F7', ink: '#0E0E10' },
+  { id: 'style_noche', nombre: 'Noche', descripcion: 'Oscuro siempre, aunque el móvil vaya en claro', precio: 25, light: false, bg: '#111111', accent: '#A8F06A', card: '#17151F', ink: '#F5F4FA' },
+]
+
+/** Acepta el id de Android ("style_prado") o el nombre corto ("prado", "cielo", "limón"); lo desconocido, Cielo. */
+export function normalizeStyle(id: string | null | undefined): StyleId {
+  const k = (id ?? '').trim().toLocaleLowerCase('es').normalize('NFD').replace(/[̀-ͯ]/g, '')
+  if (!k) return DEFAULT_STYLE
+  if (k === 'cielo' || k === 'pop' || k === 'origin') return 'style_pop'
+  const full = k.startsWith('style_') ? k : `style_${k}`
+  return (STYLES.some((s) => s.id === full) ? full : DEFAULT_STYLE) as StyleId
+}
+
+/** Datos del estilo (si no existe, Cielo). */
+export function styleInfo(id: string | null | undefined): StyleInfo {
+  const n = normalizeStyle(id)
+  return STYLES.find((s) => s.id === n) ?? STYLES[0]
+}
+
+/**
+ * Modo que se pinta de verdad: los estilos oscuros, siempre en oscuro; los claros, en claro salvo que el móvil
+ * (o el ajuste `theme` = 'dark') vaya en oscuro, y entonces se pinta Cielo (igual que CaudalTheme).
+ */
+export function resolveStyleMode(id: string | null | undefined, theme: 'system' | 'light' | 'dark' = 'system'): 'light' | 'dark' {
+  const info = styleInfo(id)
+  if (!info.light) return 'dark'
+  if (theme === 'light') return 'light'
+  if (theme === 'dark') return 'dark'
+  const sysDark = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-color-scheme: dark)').matches
+  return sysDark ? 'dark' : 'light'
+}
+
+const STYLE_BG: Record<StyleId, string> = { style_pop: '#0A0A0B', style_noche: '#0B0A12', style_lavanda: '#FFFFFF', style_prado: '#F6F1E6', style_chicle: '#FFF0F7', style_limon: '#FFFBE0' }
+
+/**
+ * Aplica el estilo a la página: <html data-style="style_…" data-theme="light|dark">, color-scheme y el color de la
+ * barra de estado. `theme` es el ajuste antiguo (sistema/claro/oscuro): solo cuenta para los estilos claros.
+ */
+export function applyStyle(id: string | null | undefined, theme: 'system' | 'light' | 'dark' = 'system'): void {
+  if (typeof document === 'undefined') return
+  const n = normalizeStyle(id)
+  const mode = resolveStyleMode(n, theme)
+  const root = document.documentElement
+  root.setAttribute('data-style', n)
+  root.setAttribute('data-theme', mode)
+  root.style.colorScheme = mode
+  const bg = mode === 'dark' ? (n === 'style_noche' ? STYLE_BG.style_noche : STYLE_BG.style_pop) : STYLE_BG[n]
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', bg))
+}
 
 /** Hash estable de un texto (como String.hashCode de Kotlin). */
 export function hashCode(s: string): number {
@@ -164,14 +244,99 @@ export function SpottedCard({ children, onClick, style, still }: { children: Rea
   )
 }
 
-/** Etiqueta pequeña encima de un dato (Overline): en minúscula normal y sin espaciar. */
+/**
+ * Nube para el cielo: [izquierda de reposo (vw), arriba (%), escala, duración (s), retraso (s)].
+ * Igual que SkyBackdrop: cuatro óvalos blancos muy suaves que derivan despacio (ciclo de ~60 s).
+ */
+const CLOUDS: [rest: number, top: number, scale: number, dur: number, delay: number][] = [
+  [10, 18, 0.7, 60, -8],
+  [55, 32, 0.9, 72, -40],
+  [20, 50, 0.8, 66, -25],
+  [75, 12, 0.6, 54, -48],
+]
+/**
+ * El cielo de Inicio (SkyBackdrop, como Origin): azul con nubes suaves que se funde con el fondo. Queda fijo detrás
+ * del contenido (z-index −1, 620 px + zona segura), así que ponlo como primer hijo de la pantalla de Inicio y usa
+ * texto blanco encima (clase `on-sky`). Con "Reducir movimiento" o `still`, las nubes no se mueven.
+ */
+export function SkyBackdrop({ still, height }: { still?: boolean; height?: number }) {
+  return (
+    <div className="sky" aria-hidden="true" style={height != null ? { height: `calc(var(--safe-top) + ${height}px)` } : undefined}>
+      {CLOUDS.map(([rest, top, scale, dur, delay], i) => (
+        <span
+          key={i}
+          className="cloud"
+          style={{
+            top: `${top}%`,
+            ['--w' as string]: `${70 * scale}%`,
+            ['--dur' as string]: `${dur}s`,
+            ['--delay' as string]: `${delay}s`,
+            ['--rest' as string]: `calc(45vw + ${rest}vw - ${35 * scale}vw)`,
+            ...(still ? { animation: 'none', transform: `translateX(calc(45vw + ${rest}vw - ${35 * scale}vw))` } : null),
+          } as CSSProperties}
+        />
+      ))}
+    </div>
+  )
+}
+
+/**
+ * Tarjeta de cristal (la de PlanGlassCard): blanco al 14 % con borde al 28 % y radio 24, texto blanco; pensada para ir
+ * sobre el cielo. `inner`: la caja de dentro (12 %, borde 20 %, radio 16). Pulsable si lleva `onClick`.
+ */
+export function GlassCard({ children, onClick, inner, className = '', style, label }: {
+  children: ReactNode; onClick?: () => void; inner?: boolean; className?: string; style?: CSSProperties; label?: string
+}) {
+  return (
+    <div
+      className={`glass-card${inner ? ' inner' : ''}${onClick ? ' clickable' : ''} ${className}`}
+      onClick={onClick}
+      style={style}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      aria-label={label}
+      onKeyDown={onClick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick() } } : undefined}
+    >
+      {children}
+    </div>
+  )
+}
+
+/**
+ * Tarjeta de cristal con el plan (PlanGlassCard): "Hemos encontrado *N acciones* que podrían ahorrarte *X €* al año",
+ * la próxima acción y "Ver tu plan →". `yearly` ya formateado (respeta ocultar importes con useMoney().fmt).
+ */
+export function PlanGlassCard({ actions, yearly, nextTitle, nextDetail, onClick }: {
+  actions: number; yearly: string; nextTitle?: string | null; nextDetail?: string | null; onClick: () => void
+}) {
+  return (
+    <GlassCard onClick={onClick} label="Ver tu plan">
+      <div className="serif-lg">
+        {actions === 0
+          ? <>Todo en orden: <em>nada que mejorar</em></>
+          : <>Hemos encontrado <em>{actions} {actions === 1 ? 'acción' : 'acciones'}</em> que podrían ahorrarte <em>{yearly}</em> al año</>}
+      </div>
+      {nextTitle && (
+        <GlassCard inner style={{ marginTop: 16 }}>
+          <div className="mono-label">Tu próxima acción</div>
+          <div className="serif-md" style={{ marginTop: 6 }}>{nextTitle}</div>
+          {nextDetail && <div className="glass-detail">{nextDetail}</div>}
+        </GlassCard>
+      )}
+      <div className="glass-link" style={{ marginTop: 12 }}>Ver tu plan <Icon name="arrowForward" size={16} /></div>
+    </GlassCard>
+  )
+}
+
+/** Etiqueta pequeña encima de un dato (Overline = OverlineStyle): JetBrains Mono 11, MAYÚSCULAS espaciadas (las pone el CSS). */
 export function Overline({ children, style, className = '' }: { children: ReactNode; style?: CSSProperties; className?: string }) {
   return <div className={`overline ${className}`} style={style}>{children}</div>
 }
 
+/** Título de sección (SectionTitle): letra de máquina en mayúsculas, espaciada y gris; acción opcional a la derecha. */
 export function SectionLabel({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="row" style={{ justifyContent: 'space-between' }}>
+    <div className="row" style={{ justifyContent: 'space-between', minWidth: 0 }}>
       <div className="section-label">{children}</div>
       {action}
     </div>
@@ -181,7 +346,7 @@ export function SectionLabel({ children, action }: { children: ReactNode; action
 export function EmptyState({ icon, title, body, action }: { icon: IconName; title: string; body?: string; action?: ReactNode }) {
   return (
     <div className="empty">
-      <IconTile icon={icon} color="var(--brand)" size={56} />
+      <IconTile icon={icon} color="var(--data)" size={56} />
       <div className="title" style={{ color: 'var(--ink)' }}>{title}</div>
       {body && <div className="small">{body}</div>}
       {action}
@@ -280,7 +445,7 @@ export function ListRow({ leading, title, subtitle, trailing, trailingSub, trail
 
 // ---------- Gráficos sencillos ----------
 
-export function ProgressLine({ fraction, color = 'var(--brand)', height = 8, track = 'var(--chip)' }: { fraction: number; color?: string; height?: number; track?: string }) {
+export function ProgressLine({ fraction, color = 'var(--data)', height = 8, track = 'var(--chip)' }: { fraction: number; color?: string; height?: number; track?: string }) {
   const f = Math.max(0, Math.min(1, Number.isFinite(fraction) ? fraction : 0))
   return (
     <div className="progress" style={{ height, background: track }}>
@@ -301,7 +466,7 @@ export function StackedBar({ slices, height = 12 }: { slices: Slice[]; height?: 
 }
 
 /** Línea suave con los valores (sparkline o gráfico grande). */
-export function LineChart({ values, color = 'var(--brand)', height = 120, fill = true, strokeWidth = 2.5 }: { values: number[]; color?: string; height?: number; fill?: boolean; strokeWidth?: number }) {
+export function LineChart({ values, color = 'var(--data)', height = 120, fill = true, strokeWidth = 2.5 }: { values: number[]; color?: string; height?: number; fill?: boolean; strokeWidth?: number }) {
   const id = useId()
   if (values.length < 2) return <div style={{ height }} />
   const w = 300, h = height, pad = strokeWidth
@@ -355,7 +520,7 @@ export function Donut({ slices, size = 160, thickness = 22, children }: { slices
 }
 
 /** Barras verticales sencillas. */
-export function Bars({ values, labels, color = 'var(--brand)', height = 120, highlight }: { values: number[]; labels?: string[]; color?: string; height?: number; highlight?: number }) {
+export function Bars({ values, labels, color = 'var(--data)', height = 120, highlight }: { values: number[]; labels?: string[]; color?: string; height?: number; highlight?: number }) {
   const max = Math.max(1, ...values)
   return (
     <div style={{ display: 'flex', alignItems: 'flex-end', gap: 6, height: height + (labels ? 20 : 0) }}>
@@ -574,7 +739,12 @@ export function Toasts() {
   const list = useToasts()
   return (
     <div className="toasts" aria-live="polite">
-      {list.map((t) => <div key={t.id} className="toast">{t.text}</div>)}
+      {list.map((t) => (
+        <div key={t.id} className="toast" style={t.action ? { display: 'flex', alignItems: 'center', gap: 16, pointerEvents: 'auto' } : undefined}>
+          <span style={{ flex: 1 }}>{t.text}</span>
+          {t.action && <button type="button" onClick={() => t.action!.run()} style={{ fontWeight: 700, color: 'var(--data)' }}>{t.action.label}</button>}
+        </div>
+      ))}
     </div>
   )
 }

@@ -5,13 +5,14 @@ import { dayLabel, ofEpochDay, todayEpoch, today as todayDate } from '../../../d
 import { db, useDB, useSettings } from '../../../data/store'
 import { refreshIfStale } from '../../../data/services/actions'
 import {
-  CashPlanner, InterestEarned, PepeSuggest, TypicalSpend, WealthExplainer, isDebt, isSaving, usePlanning,
+  CashPlanner, InterestEarned, PepeSuggest, TypicalSpend, Wealth, WealthExplainer, WealthSplit, isAsset, isDebt, isSaving, usePlanning,
   type FinanceData, type InterestEarnedResult,
 } from '../../../domain'
 import { Button, IconTile, LineChart, ProgressLine, SERIES_COLORS, Sheet, gainClass, useMoney } from '../../components'
 import { ScreenHeader } from '../../header'
 import { Icon } from '../../icons'
 import { useNav } from '../../nav'
+import { AllocationCard } from '../origin/cards'
 import { GoalsRingList, SavingsGoalEmpty, SavingsGoalHero, SetupCard, TypicalMonthCard } from './cards'
 import {
   AVAILABLE_COLOR, AddButton, INVESTED_COLOR, MintCard, Overline, SAVINGS_COLOR, accountTypeIcon, pct1, signedPct1,
@@ -41,7 +42,7 @@ export function WealthScreen() {
   const period = PERIODS[periodIdx]
   const [showWhy, setShowWhy] = useState(false)
 
-  const availableAccounts = accounts.filter((a) => !isSaving(a) && !isDebt(a))
+  const availableAccounts = accounts.filter((a) => !isSaving(a) && !isDebt(a) && !isAsset(a))
   const debtAccounts = accounts.filter((a) => isDebt(a))
   const savingAccounts = accounts.filter((a) => isSaving(a))
   const sum = (l: Account[]) => l.reduce((a, x) => a + x.balance, 0)
@@ -49,7 +50,13 @@ export function WealthScreen() {
   const saved = sum(savingAccounts)
   const cryptoValue = crypto.reduce((a, c) => a + c.amount * c.price, 0)
   const stockValue = stocks.reduce((a, s) => a + s.shares * s.price, 0)
-  const total = available + saved + cryptoValue + stockValue - sum(debtAccounts)
+  // Con bienes (casa, coche…) y sin las cuentas que ocultaste del patrimonio.
+  const assetAccounts = accounts.filter((a) => isAsset(a))
+  const hiddenAccounts = settings.hiddenAccounts
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const wealthNow = useMemo(() => Wealth.of(accounts, crypto, stocks), [accounts, crypto, stocks, hiddenAccounts])
+  const hiddenSet = useMemo(() => new Set(hiddenAccounts ?? []), [hiddenAccounts])
+  const total = wealthNow.total
   const hasData = accounts.length > 0 || crypto.length > 0 || stocks.length > 0
 
   const earnedBy = useMemo(() => {
@@ -90,7 +97,7 @@ export function WealthScreen() {
   const tip = goal ? PepeSuggest.of(d, cash, goal, m.fmt) : null
   const weekly = useMemo(() => PepeSuggest.weekly(d, transfers), [d, transfers])
 
-  const groups: Array<[string, Account[]]> = ([['Disponible', availableAccounts], ['Ahorro', savingAccounts], ['Deudas', debtAccounts]] as Array<[string, Account[]]>).filter(([, l]) => l.length > 0)
+  const groups: Array<[string, Account[]]> = ([['Disponible', availableAccounts], ['Ahorro', savingAccounts], ['Bienes', assetAccounts], ['Deudas', debtAccounts]] as Array<[string, Account[]]>).filter(([, l]) => l.length > 0)
 
   return (
     <div className="screen">
@@ -111,7 +118,7 @@ export function WealthScreen() {
           {why && <div className="small muted" style={{ padding: '4px 8px 0', textAlign: 'center' }}>{why}</div>}
         </div>
         <div style={{ marginTop: 8 }}>
-          <LineChart values={series} color="var(--gain)" height={112} />
+          <LineChart values={series} color={change >= 0 ? 'var(--gain)' : 'var(--loss)'} height={112} />
         </div>
       </MintCard>
 
@@ -158,22 +165,24 @@ export function WealthScreen() {
         <AddButton onClick={() => nav.edit({ name: 'account', account: { name: '', type: 'BANK', balance: 0 } })} />
       </div>
       {accounts.length === 0 && <SetupCard onStepByStep={() => nav.open({ name: 'onboarding' })} />}
+      {/* Cómo está repartido (como en Origin). */}
+      {hasData && <AllocationCard slices={WealthSplit.of(wealthNow)} />}
       {groups.map(([label, list]) => (
         <div key={label} className="col">
           <Overline style={{ paddingLeft: 8, paddingTop: 4 }}>{label} · {m.fmt(sum(list))}</Overline>
           <div className="card tight list">
             {list.map((a) => {
               const e = earnedBy.get(a.id)
-              const sub = [ACCOUNT_TYPES[a.type].label, a.note.trim() || null].filter(Boolean).join(' · ')
+              const sub = [ACCOUNT_TYPES[a.type].label, a.note.trim() || null, hiddenSet.has(a.id) ? 'No cuenta en el patrimonio' : null].filter(Boolean).join(' · ')
               return (
                 <div key={a.id} className="list-item clickable" role="button" onClick={() => nav.open({ name: 'account', accountId: a.id })}>
-                  <IconTile icon={accountTypeIcon(a.type)} color={isSaving(a) ? SAVINGS_COLOR : AVAILABLE_COLOR} />
+                  <IconTile icon={accountTypeIcon(a.type)} color={isSaving(a) ? SAVINGS_COLOR : isAsset(a) ? SERIES_COLORS[2] : isDebt(a) ? 'var(--debt)' : AVAILABLE_COLOR} />
                   <div className="grow">
                     <div className="t ellipsis">{a.name}</div>
                     <div className="s ellipsis">{sub}</div>
                   </div>
                   <div className="right" style={{ flexShrink: 0, maxWidth: '50%' }}>
-                    <div className="t num">{m.fmt(a.balance)}</div>
+                    <div className="t num" style={hiddenSet.has(a.id) ? { color: 'var(--muted)' } : undefined}>{m.fmt(a.balance)}</div>
                     {a.interestRate > 0 && (
                       <div className="tiny gain">{pct1(a.interestRate)} · {e?.estimated ? '≈' : ''}+{m.fmt(e?.earned ?? 0)} ganados</div>
                     )}

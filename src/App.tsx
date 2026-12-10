@@ -3,7 +3,7 @@ import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { startupTasks, useSettings } from './data/store'
 import { NavProvider, useNav, type Tab } from './ui/nav'
 import { OVERLAYS, SHEETS, TABS } from './ui/registry'
-import { Toasts } from './ui/components'
+import { Toasts, applyStyle } from './ui/components'
 import { Icon } from './ui/icons'
 import { Unlock, Welcome } from './ui/auth'
 import { PlanningEffects } from './ui/screens/profile'
@@ -13,7 +13,8 @@ const RELOCK_MS = 60_000
 
 export default function App() {
   const s = useSettings()
-  useTheme(s.theme)
+  // Estilo de la tienda (Prefs `style`, por defecto Cielo) y el ajuste antiguo de claro/oscuro.
+  useStyle((s as unknown as { style?: string | null }).style ?? 'cielo', s.theme)
   const [unlocked, setUnlocked] = useState(false)
   const [welcomeDone, setWelcomeDone] = useState(false)
   const hasAccount = !!s.userName || !!s.pinHash
@@ -37,20 +38,15 @@ export default function App() {
   )
 }
 
-function useTheme(theme: 'system' | 'light' | 'dark') {
+/** Aplica el estilo (data-style / data-theme en <html>) y lo rehace si el móvil cambia entre claro y oscuro. */
+function useStyle(style: string, theme: 'system' | 'light' | 'dark' | undefined) {
   useEffect(() => {
-    const root = document.documentElement
-    if (theme === 'system') root.removeAttribute('data-theme')
-    else root.setAttribute('data-theme', theme)
-    const mq = window.matchMedia('(prefers-color-scheme: dark)')
-    const apply = () => {
-      const dark = theme === 'dark' || (theme === 'system' && mq.matches)
-      document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', dark ? '#12110D' : '#E8EEDF'))
-    }
+    const apply = () => applyStyle(style, theme ?? 'system')
     apply()
-    mq.addEventListener('change', apply)
-    return () => mq.removeEventListener('change', apply)
-  }, [theme])
+    const mq = window.matchMedia?.('(prefers-color-scheme: dark)')
+    mq?.addEventListener?.('change', apply)
+    return () => mq?.removeEventListener?.('change', apply)
+  }, [style, theme])
 }
 
 function Main() {

@@ -24,6 +24,8 @@ import { LimitSnapshot } from './Alerts'
 import { PulseCalculator } from './Pulse'
 import { FinancialCircles } from './Circles'
 import type { SpendTag } from './Spend'
+import { SpendRules, spendTagOf } from './Spend'
+import { Rollover, syncGlobals } from './OriginTools'
 
 /** Todo lo calculado para las pantallas (FinanceViewModel.Planning). */
 export interface Planning {
@@ -71,6 +73,9 @@ export function computeMonthIncome(db: DB, month: YearMonth): MonthIncome {
 export function computePlanning(db: DB, today: LocalDate = todayDate()): Planning {
   const s = db.settings as SettingsExt
   IncomeMath.confirmed = s.expectedIncome
+  // Reglas y cuentas fuera del patrimonio (en Android las pone Prefs al leer los ajustes).
+  syncGlobals(s)
+  const hiddenIds = new Set(s.hiddenIds ?? [])
   const thisMonth = ymOfDate(today)
   const savingCats = db.categories.filter((c) => c.isSavings)
   const savingIds = new Set(savingCats.map((c) => c.id))
@@ -86,7 +91,8 @@ export function computePlanning(db: DB, today: LocalDate = todayDate()): Plannin
   // Lo de otros ("no es mío") no entra en tus números; solo se descuenta de lo que puedes gastar.
   const data = makeFinanceData({
     today, accounts: db.accounts, crypto: db.crypto, stocks: db.stocks, categories: db.categories,
-    expenses: OthersMoney.mine(db.expenses), incomes: OthersMoney.mineIncomes(db.incomes),
+    // Lo oculto (a mano o por una regla) no entra en tus números.
+    expenses: OthersMoney.mine(db.expenses).filter((e) => !hiddenIds.has(e.id) && !SpendRules.hides(e)), incomes: OthersMoney.mineIncomes(db.incomes),
     sources: db.incomeSources, bills: db.bills, snapshots: db.snapshots, splits: db.splits, planReserve: s.planReserve,
     othersHeld: OthersMoney.held(db.expenses, db.incomes),
   })
@@ -113,7 +119,8 @@ export function computePlanning(db: DB, today: LocalDate = todayDate()): Plannin
   const goalList = GoalList.parse(s.goalsRaw)
   const goals = GoalList.plan(goalList, data, bankPlan, fmt)
   const goal = goals[0] ?? null
-  const limits = Budgeting.parseLimits(s.tagLimitsRaw)
+  // Con arrastre, el límite de este mes suma lo que sobró el mes pasado (o resta lo que te pasaste).
+  const limits = Rollover.apply(data, Budgeting.parseLimits(s.tagLimitsRaw), (s.rolloverTags ?? []).filter((t): t is SpendTag => spendTagOf(t) != null))
   const budget = Budgeting.plan(data, bankPlan?.saveGoal ?? (income * savingsPct / 100), limits, bankPlan, SavingProfile.weights(s.savingStyle, s.lifeGoals))
   const age = s.birthYear > 1900 ? FinancialAging.evaluate(today.year - s.birthYear, data, goal) : null
 
